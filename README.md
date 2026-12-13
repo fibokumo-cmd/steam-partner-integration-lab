@@ -62,3 +62,12 @@ The simulator complements—not replaces—the investigation process in [the sup
 
 ## Author
 Alamin Safiyanu · [GitHub @fibokumo-cmd](https://github.com/fibokumo-cmd) · [X @kumo_eth](https://x.com/kumo_eth)
+
+## Game-engine project: Godot 4
+
+The repository also includes a small playable Godot 4 prototype demonstrating engine-side UI events and a replaceable platform-service adapter.
+
+- Project: [godot-demo/README.md](godot-demo/README.md)
+- Technical walkthrough: [docs/godot-platform-demo.md](docs/godot-platform-demo.md)
+
+The Godot demo uses a local mock adapter for profile, stat, achievement, and score events. It does not connect to Steamworks or any live platform service. Open `godot-demo/project.godot` with Godot 4.x to run it.
