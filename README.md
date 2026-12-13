@@ -25,7 +25,7 @@ ctest --test-dir build --output-on-failure
 
 ### 2. C++ platform adapter prototype
 
-The `cpp-engine-demo/` project demonstrates a platform-service interface, dependency injection, a local mock implementation, achievement events, and leaderboard score submission.
+The `cpp-engine-demo/` project demonstrates an SDK-agnostic platform-service interface, explicit initialization/callback/shutdown lifecycle, typed operation results, user availability checks, and a local mock implementation for achievements and leaderboard submissions.
 
 - [Source and build instructions](cpp-engine-demo/README.md)
 - [Architecture walkthrough](docs/cpp-platform-adapter-walkthrough.md)
