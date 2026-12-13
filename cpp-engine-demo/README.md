@@ -7,6 +7,7 @@ A C++17 sample showing how gameplay code can communicate with a game-platform se
 - `IPlatformService`: lifecycle and feature contract consumed by gameplay.
 - `PlatformState` and `PlatformResult`: explicit lifecycle states and typed operation outcomes.
 - `MockPlatformService`: local implementation for deterministic testing.
+- `SteamworksPlatformService`: optional SDK-backed implementation, built only when explicitly enabled and an official SDK path is supplied.
 - `GameSession`: game logic that requests achievements and score submission without importing vendor SDK headers.
 
 ## Lifecycle contract
@@ -43,3 +44,21 @@ ctest --test-dir build --output-on-failure
 ## Scope and limitations
 
 This is an educational local mock. It does not include or link the Steamworks SDK, authenticate Steam users, check app ownership, unlock live achievements, submit live leaderboard scores, or contact Valve. The callback pump does not implement real SDK callbacks. A genuine adapter requires the authorized SDK, the relevant partner/developer access, and implementation and testing against the official documentation for each supported platform. This is not an official Valve tool and is not affiliated with Valve.
+
+
+## Optional Steamworks SDK adapter
+
+The repository now includes an opt-in `SteamworksPlatformService` implementation. The default build remains SDK-free and continues to use the mock backend.
+
+See [Steamworks adapter setup and limitations](STEAMWORKS_INTEGRATION.md).
+
+To compile the optional adapter, obtain the official SDK through your authorized developer access and configure:
+
+```bash
+cmake -S . -B build-steam -DPLATFORM_DEMO_ENABLE_STEAMWORKS=ON -DSTEAMWORKS_SDK_ROOT=/path/to/steamworks_sdk
+cmake --build build-steam --config Release
+```
+
+This builds the `platform_demo_steamworks` library against the SDK found under the supplied root. It has not been compiled or runtime-tested in this repository environment because no SDK package or authorized Steam test environment was supplied. The standard mock build remains the verified CI path.
+
+The adapter starts achievement persistence and leaderboard operations asynchronously. Its result accessors distinguish local request acceptance from later callback confirmation. A production API should replace these polling accessors with explicit operation handles/events.
