@@ -31,6 +31,17 @@ int main() {
     assert(operation.begin("achievement:WELCOME"));
     assert(operation.complete(false, "Server rejected the store."));
     assert(operation.snapshot().status == AsyncOperationStatus::Failed);
+    assert(operation.snapshot().operation_id == "achievement:WELCOME");
+    assert(operation.reset());
+
+    // Retry the same achievement after a confirmed failure. A new attempt
+    // starts cleanly and can succeed without inheriting the previous error.
+    assert(operation.begin("achievement:WELCOME", "Retry pending."));
+    assert(operation.snapshot().status == AsyncOperationStatus::Pending);
+    assert(operation.snapshot().message == "Retry pending.");
+    assert(operation.complete(true, "Retry confirmed."));
+    assert(operation.snapshot().status == AsyncOperationStatus::Succeeded);
+    assert(operation.snapshot().message == "Retry confirmed.");
     assert(operation.reset());
 
     // Shutdown can cancel pending work; late callbacks cannot revive it.
