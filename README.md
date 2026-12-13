@@ -108,3 +108,13 @@ The repository now includes a native C++ extension that registers a `PlatformBri
 - Architecture walkthrough: [docs/godot-cpp-extension-walkthrough.md](docs/godot-cpp-extension-walkthrough.md)
 
 The extension uses the official `godot-cpp` v10.x bindings and targets the Godot 4.3 API baseline. Its platform behavior remains a local mock; it is not a Steamworks integration. The native build runs as a separate GitHub Actions job.
+
+
+## Native Godot C++ GDExtension prototype
+
+A separate native extension scaffold demonstrates a C++ `Node` registered with Godot's ClassDB, GDScript-to-C++ calls, and native signals back into the engine.
+
+- Source and build instructions: [godot-cpp-extension/README.md](godot-cpp-extension/README.md)
+- Architecture walkthrough: [docs/godot-cpp-gdextension-walkthrough.md](docs/godot-cpp-gdextension-walkthrough.md)
+
+This prototype uses local mock events only. It is not a Steamworks integration. The extension requires Godot 4.3 and the matching `godot-cpp` bindings.
