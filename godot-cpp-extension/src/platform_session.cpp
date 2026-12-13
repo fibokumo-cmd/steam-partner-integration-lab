@@ -5,7 +5,11 @@
 namespace godot {
 
 PlatformSession::PlatformSession()
+#ifdef PLATFORM_DEMO_WITH_STEAMWORKS
+    : platform_service(platform_demo::create_platform_service(platform_demo::PlatformBackend::Steamworks)) {
+#else
     : platform_service(platform_demo::create_platform_service(platform_demo::PlatformBackend::Mock)) {
+#endif
     if (platform_service) {
         platform_service->initialize();
     }
@@ -65,10 +69,19 @@ String PlatformSession::get_platform_status() const {
     }
     if (platform_service->state() == platform_demo::PlatformState::Ready) {
         const auto user = platform_service->current_user();
+#ifdef PLATFORM_DEMO_WITH_STEAMWORKS
+        return String("Steamworks backend initialized; user: ") +
+            String(user.display_name.c_str());
+#else
         return String("Shared platform service: local mock; user: ") +
             String(user.display_name.c_str());
+#endif
     }
+#ifdef PLATFORM_DEMO_WITH_STEAMWORKS
+    return "Steamworks backend is not ready. Check Steam client, App ID, and account access.";
+#else
     return "Shared platform service is not ready.";
+#endif
 }
 
 } // namespace godot
