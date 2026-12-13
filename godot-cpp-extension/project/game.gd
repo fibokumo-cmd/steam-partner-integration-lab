@@ -118,7 +118,7 @@ func _on_reset_pressed() -> void:
     if platform_session == null:
         return
     platform_session.reset_session()
-    achievement_label.text = "Achievement progress reset."
+    achievement_label.text = "Round reset. Platform achievements remain persistent."
     _refresh()
 
 func _on_achievement_unlocked(achievement_id: String) -> void:
