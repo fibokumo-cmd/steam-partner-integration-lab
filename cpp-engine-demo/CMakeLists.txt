@@ -24,3 +24,57 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME platform_demo_tests COMMAND platform_demo_tests)
 endif()
+
+# The official Steamworks SDK is optional. Default CI and mock development do not
+# require SDK headers, import libraries, a Steam client, or an App ID.
+option(PLATFORM_DEMO_ENABLE_STEAMWORKS "Build the optional Steamworks SDK adapter" OFF)
+set(STEAMWORKS_SDK_ROOT "" CACHE PATH "Root directory of the extracted Steamworks SDK")
+
+if(PLATFORM_DEMO_ENABLE_STEAMWORKS)
+    if(NOT STEAMWORKS_SDK_ROOT)
+        message(FATAL_ERROR "Set STEAMWORKS_SDK_ROOT to the extracted official Steamworks SDK directory.")
+    endif()
+
+    set(STEAMWORKS_INCLUDE_DIR "${STEAMWORKS_SDK_ROOT}/public")
+    if(NOT EXISTS "${STEAMWORKS_INCLUDE_DIR}/steam/steam_api.h")
+        message(FATAL_ERROR "Steamworks header not found: ${STEAMWORKS_INCLUDE_DIR}/steam/steam_api.h")
+    endif()
+
+    if(WIN32)
+        if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+            message(FATAL_ERROR "The optional Steamworks adapter currently supports Windows x64 only.")
+        endif()
+        set(STEAMWORKS_LIBRARY "${STEAMWORKS_SDK_ROOT}/redistributable_bin/win64/steam_api64.lib")
+        set(STEAMWORKS_RUNTIME "${STEAMWORKS_SDK_ROOT}/redistributable_bin/win64/steam_api64.dll")
+    elseif(APPLE)
+        set(STEAMWORKS_LIBRARY "${STEAMWORKS_SDK_ROOT}/redistributable_bin/osx/libsteam_api.dylib")
+        set(STEAMWORKS_RUNTIME "${STEAMWORKS_LIBRARY}")
+    elseif(UNIX)
+        if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+            message(FATAL_ERROR "The optional Steamworks adapter currently supports Linux x86_64 only.")
+        endif()
+        set(STEAMWORKS_LIBRARY "${STEAMWORKS_SDK_ROOT}/redistributable_bin/linux64/libsteam_api.so")
+        set(STEAMWORKS_RUNTIME "${STEAMWORKS_LIBRARY}")
+    else()
+        message(FATAL_ERROR "Unsupported platform for the optional Steamworks adapter.")
+    endif()
+
+    if(NOT EXISTS "${STEAMWORKS_LIBRARY}")
+        message(FATAL_ERROR "Steamworks link library not found: ${STEAMWORKS_LIBRARY}")
+    endif()
+
+    add_library(platform_demo_steamworks STATIC src/steamworks_platform_service.cpp)
+    target_include_directories(platform_demo_steamworks
+        PUBLIC include "${STEAMWORKS_INCLUDE_DIR}")
+    target_link_libraries(platform_demo_steamworks PUBLIC platform_demo PRIVATE "${STEAMWORKS_LIBRARY}")
+    if(MSVC)
+        target_compile_options(platform_demo_steamworks PRIVATE /W4)
+    else()
+        target_compile_options(platform_demo_steamworks PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    # Stage the official runtime beside the demo executable for local smoke tests.
+    add_custom_command(TARGET platform_adapter_demo POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${STEAMWORKS_RUNTIME}" "$<TARGET_FILE_DIR:platform_adapter_demo>")
+endif()
