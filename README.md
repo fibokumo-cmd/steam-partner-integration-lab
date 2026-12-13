@@ -47,8 +47,12 @@ The `godot-cpp-extension/` project registers a native C++ `PlatformSession` node
 
 The extension uses the official `godot-cpp` v10.0.0 stable bindings and targets the Godot 4.3 API baseline. GitHub Actions compiles the native library and uploads it as a workflow artifact.
 
-## Support documentation
+## Partner-support workflow prototype
 
+A separate C++ case-triage module models evidence collection and escalation readiness. It tracks impact, reproduction details, timestamps, recent changes, and log-redaction attestation without claiming to verify live platform state.
+
+- [Workflow architecture and build guide](docs/support-case-workflow.md)
+- [Fictional example case](examples/support-case.example.md)
 - [Support runbook](docs/support-runbook.md)
 - [Sample support case](docs/sample-support-case.md)
 
