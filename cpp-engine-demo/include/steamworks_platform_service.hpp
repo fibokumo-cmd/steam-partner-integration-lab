@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform_service.hpp"
+#include "async_operation.hpp"
 
 #include <steam/steam_api.h>
 
@@ -28,6 +29,8 @@ public:
     // equivalent to a server-confirmed achievement store or score upload.
     PlatformResult last_achievement_store_result() const;
     PlatformResult last_leaderboard_result() const;
+    AsyncOperationSnapshot achievement_operation() const;
+    AsyncOperationSnapshot leaderboard_operation() const;
 
 private:
     void on_leaderboard_found(LeaderboardFindResult_t* callback, bool io_failure);
@@ -39,6 +42,8 @@ private:
     int pending_score_{-1};
     PlatformResult achievement_store_result_ =
         PlatformResult::fail(PlatformError::NotInitialized, "No achievement store result yet.");
+    AsyncOperation achievement_operation_;
+    AsyncOperation leaderboard_operation_;
     PlatformResult leaderboard_result_ =
         PlatformResult::fail(PlatformError::NotInitialized, "No leaderboard request yet.");
 
