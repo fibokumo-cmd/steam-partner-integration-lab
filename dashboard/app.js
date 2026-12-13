@@ -44,6 +44,7 @@
     $("identity").textContent = user.email + " · " + user.role;
     $("topnote").textContent = "API CONNECTED\n" + user.role.toUpperCase();
     $("createPanel").classList.toggle("hidden", user.role === "viewer");
+    $("sampleBtn").classList.toggle("hidden", user.role === "viewer");
     render();
   }
 
