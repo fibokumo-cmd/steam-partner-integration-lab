@@ -41,6 +41,7 @@ ctest --test-dir build --output-on-failure
 - Achievement threshold and duplicate suppression.
 - Leaderboard score validation.
 - Callback pump behavior while ready and after shutdown.
+- Direct mock-service checks for pre-initialization rejection, user state, invalid inputs, achievement idempotency, score recording, callback pumping, and idempotent shutdown.
 
 ## Scope and limitations
 
