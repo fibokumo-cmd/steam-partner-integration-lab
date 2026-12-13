@@ -77,3 +77,13 @@ The repository also includes a small playable Godot 4 prototype demonstrating en
 - Technical walkthrough: [docs/godot-platform-demo.md](docs/godot-platform-demo.md)
 
 The Godot demo uses a local mock adapter for profile, stat, achievement, and score events. It does not connect to Steamworks or any live platform service. Open `godot-demo/project.godot` with Godot 4.x to run it.
+
+
+## C++ platform adapter prototype
+
+A second C++17 sample demonstrates an engine-agnostic platform-service boundary using an interface, dependency injection, and a local mock adapter.
+
+- Source and build instructions: [cpp-engine-demo/README.md](cpp-engine-demo/README.md)
+- Architecture walkthrough: [docs/cpp-platform-adapter-walkthrough.md](docs/cpp-platform-adapter-walkthrough.md)
+
+The sample exercises a game-session score, a threshold-based achievement event, and leaderboard score submission through the interface. It is a local mock—not a Godot GDExtension, Steamworks SDK integration, or connection to any live platform service.
