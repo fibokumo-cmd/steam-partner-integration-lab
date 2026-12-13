@@ -1,17 +1,25 @@
 # C++ Platform Adapter Demo
 
-A small, engine-agnostic C++17 sample showing how game-session logic can communicate with a platform through an interface rather than depending directly on a vendor SDK.
+A C++17 sample showing how gameplay code can communicate with a game-platform service through an SDK-agnostic interface.
 
 ## Architecture
 
-- `IPlatformService`: the contract consumed by game-session code.
-- `MockPlatformService`: local implementation used for this demo.
-- `GameSession`: increments a score, reports an achievement once the configured threshold is reached, and submits the current score through the interface.
-- `platform_demo_tests`: verifies threshold behavior, one-time achievement reporting, score submission, and basic input validation.
+- `IPlatformService`: lifecycle and feature contract consumed by gameplay.
+- `PlatformState` and `PlatformResult`: explicit lifecycle states and typed operation outcomes.
+- `MockPlatformService`: local implementation for deterministic testing.
+- `GameSession`: game logic that requests achievements and score submission without importing vendor SDK headers.
 
-This separation is useful in game-engine projects because gameplay code can depend on a stable abstraction while platform-specific code is isolated behind an adapter.
+## Lifecycle contract
 
-## Build and run
+1. Construct the platform adapter.
+2. Call `initialize()` and check its result before using platform features.
+3. Call `run_callbacks()` from the application's regular update loop when the adapter is ready.
+4. Query user availability and submit supported operations; handle each `PlatformResult`.
+5. Call `shutdown()` during orderly application teardown.
+
+A future vendor adapter must map this contract to the lifecycle and threading requirements of the exact SDK version. Callback pumping must occur on the thread required by that SDK. This sample's mock callback pump is a deterministic counter, not a real asynchronous event system.
+
+## Build and test
 
 Requires CMake 3.16+ and a C++17 compiler.
 
@@ -22,8 +30,16 @@ ctest --test-dir build --output-on-failure
 ./build/platform_adapter_demo
 ```
 
-On Windows, run the executable from the generated build directory (for example, `build/Debug/platform_adapter_demo.exe` with a multi-configuration generator).
+## What the tests cover
 
-## Important scope statement
+- Operations are rejected before initialization.
+- Initialization and shutdown transitions.
+- User availability while the adapter is ready.
+- Typed errors for invalid operations.
+- Achievement threshold and duplicate suppression.
+- Leaderboard score validation.
+- Callback pump behavior while ready and after shutdown.
 
-This is a local educational prototype. The mock adapter does not load or link Steamworks SDK libraries, authenticate a Steam account, query ownership, unlock a real achievement, or submit to a live leaderboard. No Valve service is contacted. A genuine adapter would require the appropriate platform SDK, partner access where applicable, SDK-version-specific implementation, and testing in an authorized environment. This project is not an official Valve tool and is not affiliated with Valve.
+## Scope and limitations
+
+This is an educational local mock. It does not include or link the Steamworks SDK, authenticate Steam users, check app ownership, unlock live achievements, submit live leaderboard scores, or contact Valve. The callback pump does not implement real SDK callbacks. A genuine adapter requires the authorized SDK, the relevant partner/developer access, and implementation and testing against the official documentation for each supported platform. This is not an official Valve tool and is not affiliated with Valve.
