@@ -49,9 +49,17 @@ jobs:
           unzip -q /tmp/godot.zip -d /tmp/godot
           chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
 
+      - name: Import project resources and discover GDExtension
+        run: |
+          /tmp/godot/Godot_v4.3-stable_linux.x86_64 --headless --editor --path godot-cpp-extension/project --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -q "ERROR:" /tmp/godot-import.log; then
+            cat /tmp/godot-import.log
+            exit 1
+          fi
+
       - name: Run native extension smoke test in Godot
         run: |
-          /tmp/godot/Godot_v4.3-stable_linux.x86_64 --headless --path godot-cpp-extension/project --quit-after 120 2>&1 | tee /tmp/godot-smoke.log
+          /tmp/godot/Godot_v4.3-stable_linux.x86_64 --headless --verbose --path godot-cpp-extension/project --quit-after 120 2>&1 | tee /tmp/godot-smoke.log
           grep -q "GDEXTENSION_SMOKE_TEST_PASS" /tmp/godot-smoke.log
 
       - name: Upload compiled extension
