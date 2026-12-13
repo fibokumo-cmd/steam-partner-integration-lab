@@ -2,7 +2,6 @@
 import os
 
 libname = "fibonacci_platform"
-projectdir = "project"
 
 local_env = Environment(tools=["default"], PLATFORM="")
 customs = [os.path.abspath("custom.py")]
@@ -11,16 +10,16 @@ opts.Update(local_env)
 env = local_env.Clone()
 
 if not (os.path.isdir("godot-cpp") and os.listdir("godot-cpp")):
-    print("godot-cpp is missing. Clone it into this directory before building.")
+    print("godot-cpp is missing. Clone the pinned bindings before building.")
     Exit(1)
 
 env = SConscript("godot-cpp/SConstruct", {"api_version": "4.3", "env": env, "customs": customs})
 env.Append(CPPPATH=["src/"])
-sources = Glob("src/*.cpp")
 
 suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
 lib_filename = "{}{}{}{}".format(
     env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX")
 )
+sources = ["src/platform_session.cpp", "src/register_types.cpp"]
 library = env.SharedLibrary("project/bin/{}".format(lib_filename), source=sources)
 Default(library)
