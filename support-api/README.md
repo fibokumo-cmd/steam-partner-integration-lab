@@ -69,11 +69,11 @@ Send the returned token as \`Authorization: Bearer <token>\`. Tokens are held on
 
 This is an educational reference implementation, not a hardened production service.
 
-- Case data is stored in a local JSON file, not a transactional database. The audit trail and login throttling are in-memory and reset on restart.
+- Case data is stored in a local JSON file, not a transactional database. When PostgreSQL is configured, audit events are written to `audit_events` and survive process restarts. Login throttling and sessions remain in memory and reset on restart.
 - There is no TLS termination, persistent identity provider, MFA, account recovery, organization/tenant isolation, secret manager, backup/restore, retention policy, or formal security review.
 - The dashboard now calls this API for login, case listing, creation, updates, resolution, deletion and JSON export. The API URL is configurable in the sign-in form. For a separately hosted dashboard, set `ALLOWED_ORIGIN` to its exact origin and configure HTTPS at the deployment edge.
 - The browser keeps the bearer token in memory only; reloading the page signs the user out. The API stores case data in a local JSON file, so this is still a single-process demonstration.
 - Do not expose this service to the public internet or enter real partner information, personal data, credentials, access tokens, or unredacted logs.
-- Before production, use a managed identity provider, HTTPS, a transactional database, durable append-only audit storage, tenant-scoped authorization, secure secret management, backups, monitoring, and independent security testing.
+- The PostgreSQL audit table is append-only through the application API, but database owners can still modify it. Case writes are upserted by ID; this prototype does not yet implement tenant isolation, concurrent multi-instance coordination, migration rollback, automated backups, restore drills, or external tamper-evident audit export. Before production, add these controls, a managed identity provider, HTTPS, secure secret management, monitoring, and independent security testing.
 
 No Steamworks SDK, Valve API, Steam authentication, or real partner account integration is included.
