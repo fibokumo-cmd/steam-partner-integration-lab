@@ -170,7 +170,7 @@ void SteamworksPlatformService::on_user_stats_stored(UserStatsStored_t* callback
 void SteamworksPlatformService::on_leaderboard_found(
     LeaderboardFindResult_t* callback, bool io_failure) {
     if (io_failure || callback == nullptr || callback->m_bLeaderboardFound == 0 ||
-        callback->m_hSteamLeaderboard == nullptr) {
+        callback->m_hSteamLeaderboard == 0) {
         leaderboard_result_ = PlatformResult::fail(
             PlatformError::BackendRejected,
             "Leaderboard lookup failed or the configured leaderboard was not found.");
