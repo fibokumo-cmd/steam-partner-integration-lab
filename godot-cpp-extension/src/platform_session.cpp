@@ -33,10 +33,20 @@ void PlatformSession::_bind_methods() {
 
 void PlatformSession::_process(double delta) {
     (void)delta;
-    if (platform_service && platform_service->state() == platform_demo::PlatformState::Ready) {
-        // Steamworks asynchronous callbacks must be pumped continuously, not
-        // only when the player presses a gameplay button.
-        platform_service->run_callbacks();
+    if (!platform_service || platform_service->state() != platform_demo::PlatformState::Ready) return;
+
+    // Pump backend callbacks before observing the neutral operation snapshot.
+    platform_service->run_callbacks();
+    if (!achievement_request_pending) return;
+
+    const auto operation = platform_service->achievement_operation();
+    if (operation.status == platform_demo::AsyncOperationStatus::Succeeded) {
+        achievement_request_pending = false;
+        achievement_unlocked = true;
+        emit_signal("achievement_unlocked", String(achievement_id));
+    } else if (operation.status == platform_demo::AsyncOperationStatus::Failed ||
+               operation.status == platform_demo::AsyncOperationStatus::Cancelled) {
+        achievement_request_pending = false;
     }
 }
 
@@ -46,11 +56,16 @@ void PlatformSession::collect_signal() {
     }
 
     ++score;
-    if (!achievement_unlocked && score >= achievement_threshold) {
+    if (!achievement_unlocked && !achievement_request_pending && score >= achievement_threshold) {
         const auto result = platform_service->unlock_achievement(achievement_id);
         if (result.success) {
-            achievement_unlocked = true;
-            emit_signal("achievement_unlocked", String(achievement_id));
+            const auto operation = platform_service->achievement_operation();
+            achievement_request_pending = operation.status == platform_demo::AsyncOperationStatus::Pending;
+            // A synchronous mock completion is still observed through the same
+            // confirmation path on the next process frame.
+            if (operation.status == platform_demo::AsyncOperationStatus::Succeeded) {
+                achievement_request_pending = true;
+            }
         }
     }
 
@@ -59,7 +74,7 @@ void PlatformSession::collect_signal() {
 void PlatformSession::reset_session() {
     score = 0;
     // Achievements are persistent platform state. Reset only the local round;
-    // do not clear the local confirmation/accepted flag or imply remote revocation.
+    // preserve confirmed state and any in-flight platform request.
 }
 
 int PlatformSession::get_score() const {
@@ -77,11 +92,17 @@ String PlatformSession::get_platform_status() const {
     if (platform_service->state() == platform_demo::PlatformState::Ready) {
         const auto user = platform_service->current_user();
 #ifdef PLATFORM_DEMO_WITH_STEAMWORKS
-        return String("Steamworks backend initialized; user: ") +
-            String(user.display_name.c_str());
+        String status = String("Steamworks backend initialized; user: ") + String(user.display_name.c_str());
+        const auto operation = platform_service->achievement_operation();
+        if (operation.status == platform_demo::AsyncOperationStatus::Pending) status += " | achievement store pending confirmation";
+        else if (operation.status == platform_demo::AsyncOperationStatus::Failed) status += " | achievement store failed";
+        return status;
 #else
-        return String("Shared platform service: local mock; user: ") +
-            String(user.display_name.c_str());
+        String status = String("Shared platform service: local mock; user: ") + String(user.display_name.c_str());
+        const auto operation = platform_service->achievement_operation();
+        if (operation.status == platform_demo::AsyncOperationStatus::Pending) status += " | achievement pending";
+        else if (operation.status == platform_demo::AsyncOperationStatus::Failed) status += " | achievement failed";
+        return status;
 #endif
     }
 #ifdef PLATFORM_DEMO_WITH_STEAMWORKS
