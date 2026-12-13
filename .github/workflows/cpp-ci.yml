@@ -35,6 +35,9 @@ jobs:
       - name: Validate support dashboard
         run: node dashboard/validate.mjs
 
+      - name: Check support API syntax
+        run: node --check support-api/server.mjs
+
   cpp-platform-demo:
     name: C++ platform adapter demo
     runs-on: ubuntu-latest
