@@ -87,3 +87,15 @@ Default builds use the local mock backend. Optional Steamworks builds call the S
 This is not an official Valve tool and is not affiliated with Valve. The GitHub Actions workflow validates the default mock build and smoke test; it does not validate the optional SDK-enabled configuration. Production work still requires platform-specific packaging, SDK/API review, lifecycle/error handling, and integration tests on each supported target.
 
 The headless Godot smoke test waits for the native node's process callback to emit the confirmed achievement signal before asserting the final state. This accounts for scene-tree coroutine ordering without weakening the confirmation requirement. The SDK-independent `async_operation_tests` also cover backend failure, terminal-state protection, reset, and retry transitions.
+
+## Achievement confirmation lifecycle tests
+
+The shared `platform_demo::AchievementConfirmation` controller is used directly by the Godot `PlatformSession` wrapper and is covered by the CTest target `achievement_confirmation_tests`. The test exercises pending-request suppression, backend failure without a false unlock, retry eligibility, one-time success notification, cancellation recovery, and synchronous mock confirmation. This isolates the Godot-facing state-transition policy from the engine runtime while ensuring the same production controller is under test.
+
+Run the complete C++ test suite from `cpp-engine-demo/`:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build --output-on-failure
+```
