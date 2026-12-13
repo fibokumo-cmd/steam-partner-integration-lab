@@ -37,16 +37,9 @@ void PlatformSession::_process(double delta) {
 
     // Pump backend callbacks before observing the neutral operation snapshot.
     platform_service->run_callbacks();
-    if (!achievement_request_pending) return;
-
-    const auto operation = platform_service->achievement_operation();
-    if (operation.status == platform_demo::AsyncOperationStatus::Succeeded) {
-        achievement_request_pending = false;
-        achievement_unlocked = true;
+    const bool confirmed = achievement_confirmation.observe(platform_service->achievement_operation());
+    if (confirmed) {
         emit_signal("achievement_unlocked", String(achievement_id));
-    } else if (operation.status == platform_demo::AsyncOperationStatus::Failed ||
-               operation.status == platform_demo::AsyncOperationStatus::Cancelled) {
-        achievement_request_pending = false;
     }
 }
 
@@ -56,16 +49,10 @@ void PlatformSession::collect_signal() {
     }
 
     ++score;
-    if (!achievement_unlocked && !achievement_request_pending && score >= achievement_threshold) {
+    if (achievement_confirmation.can_request() && score >= achievement_threshold) {
         const auto result = platform_service->unlock_achievement(achievement_id);
         if (result.success) {
-            const auto operation = platform_service->achievement_operation();
-            achievement_request_pending = operation.status == platform_demo::AsyncOperationStatus::Pending;
-            // A synchronous mock completion is still observed through the same
-            // confirmation path on the next process frame.
-            if (operation.status == platform_demo::AsyncOperationStatus::Succeeded) {
-                achievement_request_pending = true;
-            }
+            achievement_confirmation.request_accepted(platform_service->achievement_operation());
         }
     }
 }
@@ -81,7 +68,7 @@ int PlatformSession::get_score() const {
 }
 
 bool PlatformSession::is_achievement_unlocked() const {
-    return achievement_unlocked;
+    return achievement_confirmation.is_unlocked();
 }
 
 String PlatformSession::get_platform_status() const {
