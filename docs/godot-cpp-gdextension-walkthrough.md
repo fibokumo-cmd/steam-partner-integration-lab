@@ -48,16 +48,17 @@ For other targets, use the matching SCons platform and target, and ensure the ge
 
 ## Continuous integration
 
-The repository workflow clones the pinned official bindings, runs the Linux debug build, verifies that the expected shared library exists, and uploads it as an artifact. A green build confirms compilation and artifact creation; it does not prove that the extension loads in the Godot editor or that runtime behavior works on every target.
+The repository workflow clones the pinned official bindings, runs the Linux debug build, verifies the shared library, imports the project with Godot 4.3 headless, runs a runtime smoke test, and uploads the compiled artifact. Run #18 passed the complete workflow, including class registration, instantiation, native method calls, score validation, and the achievement signal. This verifies the Linux/Godot 4.3 CI environment; it does not establish compatibility with every OS, Godot version, or editor configuration.
 
-## Manual runtime verification
+## Runtime verification (GitHub Actions run #18 passed)
 
-- [ ] Godot opens the project without reporting a missing extension library.
-- [ ] The output confirms that the `PlatformSession` class is registered.
-- [ ] The local mock status string is printed.
-- [ ] The score reaches five after five calls.
-- [ ] The `SIGNAL_COLLECTOR` signal is printed once.
-- [ ] Resetting the session clears the score and local achievement flag if tested interactively.
+- [x] Godot 4.3 headless opens the project without a missing extension library.
+- [x] `PlatformSession` is registered and instantiated.
+- [x] The local mock status string is validated.
+- [x] The score reaches five after five calls.
+- [x] The `SIGNAL_COLLECTOR` signal is emitted exactly once.
+
+The CI smoke test does not replace a visual editor run or cross-platform testing.
 
 ## Design observations
 
