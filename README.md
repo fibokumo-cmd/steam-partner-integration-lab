@@ -98,3 +98,13 @@ The repository now includes a native C++ extension project that registers a `Pla
 - [GDExtension build workflow](.github/workflows/godot-cpp-extension.yml)
 
 This is a real native Godot extension prototype with a local mock platform status. It does not connect to Steamworks or any live platform service. The automated workflow checks compilation and shared-library output; it does not yet perform an in-engine runtime test.
+
+
+## Native Godot C++ GDExtension
+
+The repository now includes a native C++ extension that registers a `PlatformBridge` class with Godot and exposes it to a small GDScript scene.
+
+- Project and build instructions: [godot-cpp-extension/README.md](godot-cpp-extension/README.md)
+- Architecture walkthrough: [docs/godot-cpp-extension-walkthrough.md](docs/godot-cpp-extension-walkthrough.md)
+
+The extension uses the official `godot-cpp` v10.x bindings and targets the Godot 4.3 API baseline. Its platform behavior remains a local mock; it is not a Steamworks integration. The native build runs as a separate GitHub Actions job.
