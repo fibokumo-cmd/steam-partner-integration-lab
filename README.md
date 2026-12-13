@@ -29,6 +29,7 @@ The `cpp-engine-demo/` project demonstrates an SDK-agnostic platform-service int
 
 - [Source and build instructions](cpp-engine-demo/README.md)
 - [Architecture walkthrough](docs/cpp-platform-adapter-walkthrough.md)
+- [Steamworks integration specification](docs/steamworks-integration-spec.md)
 
 ### 3. Godot 4 game-engine demo
 
