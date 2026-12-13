@@ -68,7 +68,6 @@ void PlatformSession::collect_signal() {
             }
         }
     }
-
 }
 
 void PlatformSession::reset_session() {
@@ -91,19 +90,23 @@ String PlatformSession::get_platform_status() const {
     }
     if (platform_service->state() == platform_demo::PlatformState::Ready) {
         const auto user = platform_service->current_user();
+        const auto operation = platform_service->achievement_operation();
 #ifdef PLATFORM_DEMO_WITH_STEAMWORKS
         String status = String("Steamworks backend initialized; user: ") + String(user.display_name.c_str());
-        const auto operation = platform_service->achievement_operation();
-        if (operation.status == platform_demo::AsyncOperationStatus::Pending) status += " | achievement store pending confirmation";
-        else if (operation.status == platform_demo::AsyncOperationStatus::Failed) status += " | achievement store failed";
-        return status;
 #else
         String status = String("Shared platform service: local mock; user: ") + String(user.display_name.c_str());
-        const auto operation = platform_service->achievement_operation();
-        if (operation.status == platform_demo::AsyncOperationStatus::Pending) status += " | achievement pending";
-        else if (operation.status == platform_demo::AsyncOperationStatus::Failed) status += " | achievement failed";
-        return status;
 #endif
+        if (operation.status == platform_demo::AsyncOperationStatus::Pending) {
+            status += " | achievement pending: ";
+            status += String(operation.message.c_str());
+        } else if (operation.status == platform_demo::AsyncOperationStatus::Failed) {
+            status += " | achievement failed: ";
+            status += String(operation.message.c_str());
+        } else if (operation.status == platform_demo::AsyncOperationStatus::Cancelled) {
+            status += " | achievement request cancelled: ";
+            status += String(operation.message.c_str());
+        }
+        return status;
     }
 #ifdef PLATFORM_DEMO_WITH_STEAMWORKS
     return "Steamworks backend is not ready. Check Steam client, App ID, and account access.";
