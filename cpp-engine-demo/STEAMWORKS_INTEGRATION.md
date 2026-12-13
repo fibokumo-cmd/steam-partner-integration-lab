@@ -23,6 +23,7 @@ cmake -S . -B build-steam \
   -DPLATFORM_DEMO_ENABLE_STEAMWORKS=ON \
   -DSTEAMWORKS_SDK_ROOT=/path/to/sdk
 cmake --build build-steam --config Release
+./build-steam/steamworks_adapter_smoke
 ```
 
 Windows x64 (Developer PowerShell / Visual Studio generator):
@@ -39,7 +40,7 @@ cmake -S . -B build-steam -DPLATFORM_DEMO_ENABLE_STEAMWORKS=ON -DSTEAMWORKS_SDK_
 cmake --build build-steam --config Release
 ```
 
-The optional target is named `platform_demo_steamworks`. The standard mock library and tests remain available in the same build tree.
+The optional library target is named `platform_demo_steamworks`; `steamworks_adapter_smoke` is a small executable that initializes the SDK, queries the local user, pumps one callback cycle, and shuts down. The standard mock library and tests remain available in the same build tree. On Windows, run `build-steam/Release/steamworks_adapter_smoke.exe`.
 
 ## Runtime notes
 
