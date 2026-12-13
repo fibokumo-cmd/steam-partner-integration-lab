@@ -65,6 +65,16 @@ A self-contained browser dashboard provides a visual layer for the case-triage w
 
 The dashboard is a standalone front-end prototype. It stores records in browser localStorage and does not call the C++ library or a remote backend.
 
+## Partner Support API
+
+The `support-api/` directory contains a Node.js reference backend with seeded admin/agent/viewer roles, password hashing, short-lived bearer sessions, server-side case validation, role checks, and an audit-event endpoint.
+
+- [API source](support-api/server.mjs)
+- [Setup, endpoints, role matrix and security limitations](support-api/README.md)
+- [Environment template](support-api/.env.example)
+
+This API is not yet wired into the browser dashboard. It is a local educational reference, not production-ready and not connected to Steam or Valve services.
+
 ## Continuous integration
 
 The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The separate GDExtension workflow compiles the native Godot extension on Linux. A successful compile does not substitute for launching the project in Godot and testing runtime behavior.
