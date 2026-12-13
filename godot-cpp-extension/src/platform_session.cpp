@@ -58,10 +58,8 @@ void PlatformSession::collect_signal() {
 
 void PlatformSession::reset_session() {
     score = 0;
-    // A platform achievement is persistent in the backend. Resetting this
-    // local demo round must not imply that an already-unlocked achievement
-    // has been revoked remotely.
-    achievement_unlocked = false;
+    // Achievements are persistent platform state. Reset only the local round;
+    // do not clear the local confirmation/accepted flag or imply remote revocation.
 }
 
 int PlatformSession::get_score() const {
