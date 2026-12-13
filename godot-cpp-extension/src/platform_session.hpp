@@ -3,6 +3,10 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include <memory>
+
+#include "platform_service_factory.hpp"
+
 namespace godot {
 
 class PlatformSession : public Node {
@@ -12,13 +16,15 @@ private:
     int score = 0;
     bool achievement_unlocked = false;
     static constexpr int achievement_threshold = 5;
+    static constexpr const char* achievement_id = "SIGNAL_COLLECTOR";
+    std::unique_ptr<platform_demo::IPlatformService> platform_service;
 
 protected:
     static void _bind_methods();
 
 public:
-    PlatformSession() = default;
-    ~PlatformSession() override = default;
+    PlatformSession();
+    ~PlatformSession() override;
 
     void collect_signal();
     void reset_session();
