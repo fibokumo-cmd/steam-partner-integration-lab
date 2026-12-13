@@ -23,6 +23,15 @@ if(BUILD_TESTING)
         target_compile_options(platform_demo_tests PRIVATE -UNDEBUG)
     endif()
     add_test(NAME platform_demo_tests COMMAND platform_demo_tests)
+
+    add_executable(async_operation_tests tests/async_operation_test.cpp)
+    target_include_directories(async_operation_tests PRIVATE include)
+    if(MSVC)
+        target_compile_options(async_operation_tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(async_operation_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    endif()
+    add_test(NAME async_operation_tests COMMAND async_operation_tests)
 endif()
 
 # The official Steamworks SDK is optional. Default CI and mock development do not
