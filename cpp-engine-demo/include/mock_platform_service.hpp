@@ -11,6 +11,7 @@ public:
     PlatformState state() const override;
     PlatformUser current_user() const override;
     PlatformResult unlock_achievement(const std::string& achievement_id) override;
+    AsyncOperationSnapshot achievement_operation() const override;
     PlatformResult submit_score(const std::string& leaderboard_id, int score) override;
     const std::vector<std::string>& unlocked_achievements() const;
     int last_submitted_score() const;
@@ -20,6 +21,7 @@ private:
     PlatformState state_{PlatformState::Uninitialized};
     PlatformUser user_{"Local Demo Player", true};
     std::vector<std::string> unlocked_achievements_;
+    AsyncOperation achievement_operation_;
     int last_submitted_score_{-1};
     std::string last_leaderboard_id_;
     int callbacks_pumped_{0};
