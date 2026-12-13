@@ -45,7 +45,7 @@ The `godot-cpp-extension/` project registers a native C++ `PlatformSession` node
 - [Technical walkthrough](docs/godot-cpp-gdextension-walkthrough.md)
 - [Automated Linux build workflow](.github/workflows/godot-cpp-extension.yml)
 
-The extension uses the official `godot-cpp` v10.0.0 stable bindings and targets the Godot 4.3 API baseline. GitHub Actions compiles the native library and uploads it as a workflow artifact.
+The extension uses the official `godot-cpp` v10.0.0 stable bindings and targets the Godot 4.3 API baseline. GitHub Actions compiles the native library, imports the project in Godot 4.3 headless, verifies native class registration and behavior, and uploads the compiled library. The complete Linux runtime smoke test passed in [workflow run #18](https://github.com/fibokumo-cmd/steam-partner-integration-lab/actions/runs/49137131112).
 
 ## Partner-support workflow prototype
 
@@ -87,7 +87,7 @@ The Compose API port binds to loopback by default. This remains a portfolio prot
 
 ## Continuous integration
 
-The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The separate GDExtension workflow compiles the native Godot extension on Linux. A successful compile does not substitute for launching the project in Godot and testing runtime behavior.
+The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The GDExtension workflow builds the native library and runs a Godot 4.3 headless runtime smoke test on Linux.
 
 ## Scope and limitations
 
