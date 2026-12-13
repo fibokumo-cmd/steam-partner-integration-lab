@@ -10,7 +10,7 @@ Signal Sprint is a small playable Godot 4 scene backed by the repository's nativ
 2. Open `project/project.godot` in Godot 4.3 or later.
 3. In the Godot editor's FileSystem panel, open `res://game.tscn`.
 4. Press **F6** (Run Current Scene). The existing main scene remains the automated extension smoke test; do not replace it.
-5. Press **Collect Signal** five times. The C++ node updates the score and emits the `SIGNAL_COLLECTOR` achievement signal.
+5. Press **Collect Signal** five times. The C++ node requests the `SIGNAL_COLLECTOR` achievement. The Godot signal is emitted only after the backend reports successful completion; an accepted asynchronous request is not treated as unlocked.
 6. Press **Reset Session** to reset the native session.
 
 ## Architecture
@@ -24,13 +24,13 @@ Signal Sprint is a small playable Godot 4 scene backed by the repository's nativ
 ## Current behavior
 
 - Score state is held by the native C++ `PlatformSession`.
-- The achievement event is emitted once when the score reaches five.
+- The achievement request starts when the score reaches five. The achievement event is emitted once only after the backend confirms success.
 - The reset button resets native score and achievement state.
 - The best score shown is held in GDScript memory for the current scene session only; it is not persisted to disk or a platform account.
 - Platform status is explicitly local/mock.
 
 ## Scope
 
-This scene does not use Steamworks or connect to Valve. It does not authenticate users, check ownership, write live achievements, submit leaderboards, or save progress remotely. The mock achievement is a local demonstration of the integration boundary.
+This scene does not use Steamworks or connect to Valve. It does not authenticate users, check ownership, write live achievements, submit leaderboards, or save progress remotely. The mock achievement is a local demonstration of the integration boundary. Steamworks mode remains pending until the user-stats callback confirms persistence.
 
 The scene is separate from the automated smoke-test main scene, so the existing CI validation remains unchanged.
