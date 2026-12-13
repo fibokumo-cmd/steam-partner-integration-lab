@@ -5,6 +5,7 @@
 
 #include <memory>
 
+#include "achievement_confirmation.hpp"
 #include "platform_service_factory.hpp"
 
 namespace godot {
@@ -14,8 +15,7 @@ class PlatformSession : public Node {
 
 private:
     int score = 0;
-    bool achievement_unlocked = false;
-    bool achievement_request_pending = false;
+    platform_demo::AchievementConfirmation achievement_confirmation;
     static constexpr int achievement_threshold = 5;
     static constexpr const char* achievement_id = "SIGNAL_COLLECTOR";
     std::unique_ptr<platform_demo::IPlatformService> platform_service;
