@@ -9,7 +9,8 @@ A C++17 sample showing how gameplay code can communicate with a game-platform se
 - `MockPlatformService`: local implementation for deterministic testing.
 - `SteamworksPlatformService`: optional SDK-backed implementation, built only when explicitly enabled and an official SDK path is supplied.
 - `GameSession`: game logic that requests achievements and score submission without importing vendor SDK headers.
-- `AsyncOperation`: SDK-independent pending/success/failure/cancel state tracker used by the optional adapter.
+- `AsyncOperation`: SDK-independent pending/success/failure/cancel state tracker.
+- `IPlatformService::achievement_operation()`: SDK-neutral snapshot that exposes whether an achievement request is pending or confirmed, without leaking vendor SDK types.
 
 ## Lifecycle contract
 
@@ -63,7 +64,7 @@ cmake --build build-steam --config Release
 
 This builds the `platform_demo_steamworks` library against the SDK found under the supplied root. It has not been compiled or runtime-tested in this repository environment because no SDK package or authorized Steam test environment was supplied. The standard mock build remains the verified CI path.
 
-The adapter starts achievement persistence and leaderboard operations asynchronously. Its result accessors distinguish local request acceptance from later callback confirmation. A production API should replace these polling accessors with explicit operation handles/events.
+Achievement requests distinguish immediate request acceptance from eventual completion. The shared interface exposes an `AsyncOperationSnapshot`; the mock completes immediately, while Steamworks remains Pending until `UserStatsStored_t` reports success or failure. Consumers must not display an achievement as unlocked merely because `unlock_achievement()` returned success.
 
 
 ## Asynchronous integration test harness
