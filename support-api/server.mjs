@@ -46,7 +46,7 @@ for (const user of users) {
 async function runMigrations() {
   if (!pool) return;
   await pool.query("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
-  const files = (await readdir(MIGRATIONS_DIR)).filter(name => /^\\d+_[a-z0-9_]+\\.sql$/.test(name)).sort();
+  const files = (await readdir(MIGRATIONS_DIR)).filter(name => /^\d+_[a-z0-9_]+\.sql$/.test(name)).sort();
   for (const name of files) {
     const already = await pool.query("SELECT 1 FROM schema_migrations WHERE name = $1", [name]);
     if (already.rowCount) continue;
