@@ -134,7 +134,9 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
     assert.ok(persistedCases.body.cases.some(item => item.id === caseId), "case data survives API restart");
     const persistedAudit = await api("/api/audit", { token: adminToken });
     assert.ok(persistedAudit.body.entries.some(entry => entry.action === "case.created" && entry.caseId === caseId), "audit history survives API restart");
-    viewerToken = null;
+    const restartedViewerLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: viewerEmail, password: viewerPassword }) });
+    assert.equal(restartedViewerLogin.status, 200);
+    viewerToken = restartedViewerLogin.body.token;
   }
 
   const deleted = await api("/api/cases/" + caseId, { token: adminToken, method: "DELETE" });
