@@ -23,6 +23,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Configure CMake
         run: cmake -S . -B build -DBUILD_TESTING=ON
 
@@ -39,13 +44,16 @@ jobs:
         run: node --check dashboard/app.js
 
       - name: Install support API dependencies
-        run: npm install --prefix support-api --omit=dev
+        run: npm install --omit=dev
+        working-directory: support-api
 
       - name: Check support API syntax
-        run: node --check support-api/server.mjs
+        run: node --check server.mjs
+        working-directory: support-api
 
       - name: Test support API integration
-        run: node --test support-api/test/server.test.mjs
+        run: node --test test/server.test.mjs
+        working-directory: support-api
 
   cpp-platform-demo:
     name: C++ platform adapter demo
@@ -84,6 +92,8 @@ jobs:
         with:
           node-version: 22
       - name: Install API dependencies
-        run: npm install --prefix support-api --omit=dev
+        run: npm install --omit=dev
+        working-directory: support-api
       - name: Test PostgreSQL-backed API
-        run: node --test support-api/test/server.test.mjs
+        run: node --test test/server.test.mjs
+        working-directory: support-api
