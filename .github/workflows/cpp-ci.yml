@@ -32,6 +32,9 @@ jobs:
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
 
+      - name: Validate support dashboard
+        run: node dashboard/validate.mjs
+
   cpp-platform-demo:
     name: C++ platform adapter demo
     runs-on: ubuntu-latest
