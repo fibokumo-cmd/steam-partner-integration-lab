@@ -20,7 +20,7 @@ func _ready() -> void:
 
     var status: String = platform_session.get_platform_status()
     print("Native extension loaded: ", status)
-    if not status.contains("no live platform connection"):
+    if not status.contains("Shared platform service: local mock"):
         push_error("SMOKE TEST FAILED: Unexpected platform status.")
         get_tree().quit(1)
         return
