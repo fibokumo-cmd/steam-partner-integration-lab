@@ -51,14 +51,14 @@ A separate playable scene, `project/game.tscn`, demonstrates a small Signal Spri
 
 ## Architecture
 
-- `src/platform_session.hpp/.cpp`: native Node-derived class, methods, local state, and signal.
+- `src/platform_session.hpp/.cpp`: native Node-derived class, backed by the shared `IPlatformService` mock.
 - `src/register_types.hpp/.cpp`: GDExtension entry point and ClassDB registration.
-- `SConstruct`: build script against the pinned `godot-cpp` source.
+- `SConstruct`: build script against pinned `godot-cpp` plus the shared SDK-independent platform-service sources.
 - `project/bin/fibonacci_platform.gdextension`: platform library mapping.
 - `project/main.gd` and `project/main.tscn`: scene-side smoke test.
 
 ## Scope and limitations
 
-This is a native Godot extension with a local mock platform status. It does not use Steamworks, authenticate a Steam user, inspect game ownership, unlock a real platform achievement, submit a live leaderboard score, or contact Valve. It is not an official Valve tool and is not affiliated with Valve.
+This is a native Godot extension using the shared `IPlatformService` abstraction with its local mock backend. It does not use Steamworks, authenticate a Steam user, inspect game ownership, unlock a real platform achievement, submit a live leaderboard score, or contact Valve. It is not an official Valve tool and is not affiliated with Valve.
 
 The GitHub Actions workflow compiles the Linux shared library, imports the project with Godot 4.3 headless, then launches the project and verifies class registration, native object instantiation, method calls, a final score of five, and exactly one achievement signal. This runtime smoke test passed in GitHub Actions run #18. You can also open the project in the Godot editor for a visual inspection. Production work would also require platform-specific builds, lifecycle/error handling, and integration tests for each supported target.
