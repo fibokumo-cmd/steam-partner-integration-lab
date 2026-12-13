@@ -66,3 +66,13 @@ jobs:
       - name: Build native extension
         working-directory: godot-cpp-extension
         run: scons platform=linux target=template_debug -j2
+
+  godot-cpp-extension:
+    name: Build Godot C++ GDExtension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure extension
+        run: cmake -S godot-cpp-extension -B godot-cpp-extension/build -DCMAKE_BUILD_TYPE=Release
+      - name: Build extension
+        run: cmake --build godot-cpp-extension/build --config Release --parallel 2
