@@ -1,28 +1,34 @@
-# C++ Platform Adapter Walkthrough
+# C++ Platform Adapter — Lifecycle and Integration Boundary
 
 ## Objective
 
-Demonstrate a maintainable boundary between gameplay/session logic and platform services using C++17 interfaces and dependency injection.
+Demonstrate a maintainable boundary between gameplay/session logic and a platform SDK using C++17 interfaces, dependency injection, explicit lifecycle management, and typed operation results.
 
-## Request flow
+## Architecture
 
-1. The application constructs a platform adapter.
-2. The game session receives it through the `IPlatformService` interface.
-3. Gameplay calls `collect_signal()` without knowing which platform implementation is present.
-4. Once the threshold is reached, the session requests an achievement event through the interface.
-5. Score submission follows the same boundary.
+- `IPlatformService`: contract consumed by gameplay; it has initialization, callback-pump, shutdown, user-query, achievement and leaderboard operations.
+- `PlatformState`: explicit lifecycle states (`Uninitialized`, `Initializing`, `Ready`, `ShuttingDown`, `Failed`).
+- `PlatformResult`: operation success, typed error category, and diagnostic message.
+- `MockPlatformService`: local deterministic implementation.
+- `GameSession`: uses only the interface and contains no vendor SDK dependencies.
 
-In this repository, the concrete implementation is `MockPlatformService`, which stores results in local memory.
+## Lifecycle sequence
 
-## Why the interface matters
+1. Construct the concrete adapter.
+2. Call `initialize()`; do not use platform operations unless it succeeds.
+3. During the application update loop, call `run_callbacks()` only while ready.
+4. Check user availability and inspect the result of each feature operation.
+5. Call `shutdown()` during orderly teardown.
 
-A vendor SDK should not be spread throughout gameplay code. A narrow adapter boundary makes platform-specific behavior easier to isolate, test, replace, and review. It also makes failure handling and platform differences easier to reason about.
+A real SDK adapter must follow the vendor's exact initialization, callback-thread, callback-pump, and shutdown requirements. This interface is a design boundary, not a claim that every SDK has identical lifecycle semantics.
+
+## Error handling
+
+Operations return a `PlatformResult` rather than a bare boolean. The current mock distinguishes uninitialized use, unavailable user, invalid arguments, and backend rejection. A production adapter should preserve actionable error categories while avoiding sensitive account/session information in logs.
 
 ## Validation
 
-The test executable checks that the achievement is reported at the threshold and only once, that the current score is submitted with the requested leaderboard identifier, and that invalid score submissions are rejected by the mock.
-
-Run:
+The C++ test target checks pre-initialization rejection, initialization, repeated initialization behavior, user availability, achievement threshold and duplicate suppression, leaderboard validation, callback-pump gating, and shutdown behavior.
 
 ```bash
 cmake -S cpp-engine-demo -B cpp-engine-demo/build
@@ -30,6 +36,17 @@ cmake --build cpp-engine-demo/build
 ctest --test-dir cpp-engine-demo/build --output-on-failure
 ```
 
-## Limitations and next engineering step
+## Integration mapping (design only)
 
-This sample is engine-agnostic rather than a compiled Godot GDExtension or a Steamworks integration. The next step for an authorized integration would be to implement a concrete adapter against the exact SDK version and platform documentation, then add initialization, callback pumping, shutdown, error handling, and integration tests. Do not represent this mock as a live integration.
+| Concern | Adapter responsibility | Current implementation |
+|---|---|---|
+| Startup | Initialize SDK and report availability | Local state transition |
+| User identity | Query signed-in platform user | Fixed demo user |
+| Achievements | Map stable game IDs and handle SDK result/callback | Local vector |
+| Leaderboards | Resolve board and submit score | Local stored values |
+| Callbacks | Pump/dispatch according to SDK thread rules | Counter only |
+| Shutdown | Release SDK-owned resources in correct order | Local state transition |
+
+## Limitations
+
+This prototype does not include Steamworks headers or libraries, authenticate Steam users, inspect app ownership, unlock real achievements, submit live leaderboard scores, or contact Valve. The callback pump is not a real asynchronous callback system. A genuine integration requires the appropriate SDK and authorized environment, careful adherence to the exact SDK version's documentation, platform-specific builds, and integration tests. Do not describe this project as a live Steamworks integration.
