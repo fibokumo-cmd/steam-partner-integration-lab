@@ -36,6 +36,7 @@ CTest runs both the existing game-session tests and `async_operation_tests`.
 - Duplicate starts do not overwrite pending work.
 - Pending operations cannot be reset.
 - Success and failure callbacks are terminal.
+- A failed achievement operation can be reset and retried with the same operation identifier.
 - Duplicate/late callbacks are ignored.
 - Shutdown cancellation is terminal.
 - A completed operation can be reset and reused.
