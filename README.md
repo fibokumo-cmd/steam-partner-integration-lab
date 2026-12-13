@@ -63,11 +63,11 @@ An API-connected browser dashboard provides login, role-aware case actions, queu
 - [Open dashboard source](dashboard/index.html)
 - [Dashboard documentation](docs/partner-support-dashboard.md)
 
-The dashboard calls the reference Node.js API. Its bearer token stays in memory; the API stores case records in a local JSON file. The browser does not call the C++ library.
+The dashboard calls the reference Node.js API. Its bearer token stays in memory. The API can use PostgreSQL or local JSON fallback storage. The browser does not call the C++ library.
 
 ## Partner Support API
 
-The `support-api/` directory contains a Node.js reference backend with seeded admin/agent/viewer roles, password hashing, short-lived bearer sessions, server-side case validation, role checks, and an audit-event endpoint.
+The `support-api/` directory contains a Node.js reference backend with environment-configured admin/agent/viewer accounts, password hashing, short-lived bearer sessions, server-side case validation, role checks, and an audit-event endpoint.
 
 - [API source](support-api/server.mjs)
 - [Setup, endpoints, role matrix and security limitations](support-api/README.md)
@@ -77,13 +77,13 @@ The API powers the browser dashboard as a local educational reference. It is not
 
 ## Persistent support API and container deployment
 
-The support API can use PostgreSQL when `DATABASE_URL` is configured; the local JSON file remains available for lightweight local testing. A non-root Node.js container and Docker Compose configuration are included.
+The support API uses PostgreSQL when `DATABASE_URL` is configured and retains local JSON fallback for lightweight development. Numbered SQL migrations create the case and audit tables; audit events persist across API restarts when PostgreSQL is active. A non-root Node.js container and Docker Compose configuration are included.
 
 - [Container deployment guide](support-api/DEPLOYMENT.md)
 - [Docker Compose stack](support-api/docker-compose.yml)
 - [API package manifest](support-api/package.json)
 
-The Compose API port binds to loopback by default. This is a portfolio prototype: sessions and audit events remain in memory, and it is not ready for real partner data or public exposure.
+The Compose API port binds to loopback by default. This remains a portfolio prototype: sessions and login throttling are in memory, and it lacks tenant isolation, automated backups, restore drills, and independent security review. Do not use real partner data or expose it publicly.
 
 ## Continuous integration
 
