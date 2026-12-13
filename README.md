@@ -75,6 +75,16 @@ The `support-api/` directory contains a Node.js reference backend with seeded ad
 
 The API powers the browser dashboard as a local educational reference. It is not production-ready and is not connected to Steam or Valve services.
 
+## Persistent support API and container deployment
+
+The support API can use PostgreSQL when `DATABASE_URL` is configured; the local JSON file remains available for lightweight local testing. A non-root Node.js container and Docker Compose configuration are included.
+
+- [Container deployment guide](support-api/DEPLOYMENT.md)
+- [Docker Compose stack](support-api/docker-compose.yml)
+- [API package manifest](support-api/package.json)
+
+The Compose API port binds to loopback by default. This is a portfolio prototype: sessions and audit events remain in memory, and it is not ready for real partner data or public exposure.
+
 ## Continuous integration
 
 The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The separate GDExtension workflow compiles the native Godot extension on Linux. A successful compile does not substitute for launching the project in Godot and testing runtime behavior.
