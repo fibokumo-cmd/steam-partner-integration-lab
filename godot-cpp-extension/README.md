@@ -41,6 +41,14 @@ The resulting library is written to `project/bin/`, where the `.gdextension` fil
 
 Open `project/project.godot` in Godot 4.3+ after building the library. Run the project. The scene-side smoke test creates the registered `PlatformSession`, connects to its `achievement_unlocked` signal, collects five signals, and prints the native score and mock event to the output panel.
 
+## Playable game scene
+
+A separate playable scene, `project/game.tscn`, demonstrates a small Signal Sprint loop using the native C++ `PlatformSession` node. Open the project, select `res://game.tscn`, and press F6. The original main scene remains unchanged as the automated headless smoke test.
+
+- [Playable scene guide](docs/playable-game-demo.md)
+- [Game scene](project/game.tscn)
+- [Game controller](project/game.gd)
+
 ## Architecture
 
 - `src/platform_session.hpp/.cpp`: native Node-derived class, methods, local state, and signal.
