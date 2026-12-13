@@ -35,6 +35,9 @@ jobs:
       - name: Validate support dashboard
         run: node dashboard/validate.mjs
 
+      - name: Check dashboard application syntax
+        run: node --check dashboard/app.js
+
       - name: Check support API syntax
         run: node --check support-api/server.mjs
 
