@@ -87,3 +87,14 @@ A second C++17 sample demonstrates an engine-agnostic platform-service boundary 
 - Architecture walkthrough: [docs/cpp-platform-adapter-walkthrough.md](docs/cpp-platform-adapter-walkthrough.md)
 
 The sample exercises a game-session score, a threshold-based achievement event, and leaderboard score submission through the interface. It is a local mock—not a Godot GDExtension, Steamworks SDK integration, or connection to any live platform service.
+
+
+## Native Godot C++ GDExtension
+
+The repository now includes a native C++ extension project that registers a `PlatformSession` node with Godot, exposes callable methods to GDScript, and emits a signal from native code.
+
+- [GDExtension source and build instructions](godot-cpp-extension/README.md)
+- [Technical walkthrough](docs/godot-cpp-extension-walkthrough.md)
+- [GDExtension build workflow](.github/workflows/godot-cpp-extension.yml)
+
+This is a real native Godot extension prototype with a local mock platform status. It does not connect to Steamworks or any live platform service. The automated workflow checks compilation and shared-library output; it does not yet perform an in-engine runtime test.
