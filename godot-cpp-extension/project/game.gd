@@ -25,6 +25,10 @@ func _ready() -> void:
     _build_interface()
     _refresh()
 
+func _process(_delta: float) -> void:
+    # Reflect asynchronous platform confirmation without waiting for another input.
+    _refresh()
+
 func _build_interface() -> void:
     var background := ColorRect.new()
     background.color = Color("#101827")
@@ -59,7 +63,7 @@ func _build_interface() -> void:
     column.add_child(heading)
 
     var intro := Label.new()
-    intro.text = "Collect five signals to unlock the local demo achievement."
+    intro.text = "Collect five signals to request the local demo achievement. Confirmation is reported by the backend."
     intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     intro.add_theme_color_override("font_color", Color("#b9c4d5"))
@@ -139,7 +143,7 @@ func _refresh() -> void:
         collect_button.disabled = true
         collect_button.text = "ACHIEVEMENT UNLOCKED"
     else:
-        achievement_label.text = "Achievement progress: %d of %d" % [score, TARGET_SCORE]
+        achievement_label.text = "Achievement request / progress: %d of %d" % [score, TARGET_SCORE]
         collect_button.disabled = false
         collect_button.text = "COLLECT SIGNAL"
     status_label.text = "%s\nLocal best this run: %d" % [
