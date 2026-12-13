@@ -26,6 +26,7 @@ public:
     PlatformSession();
     ~PlatformSession() override;
 
+    void _process(double delta) override;
     void collect_signal();
     void reset_session();
     int get_score() const;
