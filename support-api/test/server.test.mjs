@@ -109,6 +109,34 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(audit.status, 200);
   assert.ok(audit.body.entries.some(entry => entry.action === "case.created" && entry.caseId === caseId));
 
+  if (process.env.DATABASE_URL) {
+    child.kill();
+    await new Promise(resolve => child.once("exit", resolve));
+    child = spawn(process.execPath, ["server.mjs"], {
+      cwd: apiDir,
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        PORT: String(port),
+        DATA_DIR: dataDir,
+        SUPPORT_ADMIN_EMAIL: adminEmail,
+        SUPPORT_ADMIN_PASSWORD: adminPassword,
+        SUPPORT_VIEWER_EMAIL: viewerEmail,
+        SUPPORT_VIEWER_PASSWORD: viewerPassword
+      },
+      stdio: "ignore"
+    });
+    await waitForServer();
+    const restartedLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
+    assert.equal(restartedLogin.status, 200);
+    adminToken = restartedLogin.body.token;
+    const persistedCases = await api("/api/cases", { token: adminToken });
+    assert.ok(persistedCases.body.cases.some(item => item.id === caseId), "case data survives API restart");
+    const persistedAudit = await api("/api/audit", { token: adminToken });
+    assert.ok(persistedAudit.body.entries.some(entry => entry.action === "case.created" && entry.caseId === caseId), "audit history survives API restart");
+    viewerToken = null;
+  }
+
   const deleted = await api("/api/cases/" + caseId, { token: adminToken, method: "DELETE" });
   assert.equal(deleted.status, 200);
   const logout = await api("/api/logout", { token: viewerToken, method: "POST" });
