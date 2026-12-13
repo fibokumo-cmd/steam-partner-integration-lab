@@ -31,6 +31,7 @@ The `cpp-engine-demo/` project demonstrates an SDK-agnostic platform-service int
 - [Architecture walkthrough](docs/cpp-platform-adapter-walkthrough.md)
 - [Steamworks integration specification](docs/steamworks-integration-spec.md)
 - [Optional Steamworks adapter implementation and setup](cpp-engine-demo/STEAMWORKS_INTEGRATION.md)
+- [Asynchronous integration test harness](cpp-engine-demo/docs/async-integration-test-harness.md)
 - [Native adapter header](cpp-engine-demo/include/steamworks_platform_service.hpp)
 - [Native adapter implementation](cpp-engine-demo/src/steamworks_platform_service.cpp)
 - [SDK smoke executable](cpp-engine-demo/src/steamworks_smoke.cpp)
