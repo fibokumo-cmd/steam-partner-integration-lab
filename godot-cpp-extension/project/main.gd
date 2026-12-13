@@ -23,9 +23,13 @@ func _ready() -> void:
         return
     for _i in range(5):
         platform_session.collect_signal()
-    # Achievement signals are emitted only after _process observes a terminal
-    # backend operation state, even when the local mock completes immediately.
-    await get_tree().process_frame
+    # Wait for the native node's _process callback to observe the completed
+    # operation and emit its signal. The scene-tree coroutine may resume before
+    # sibling/child process callbacks in the first frame.
+    for _frame in range(5):
+        if achievement_events == 1 and platform_session.is_achievement_unlocked():
+            break
+        await get_tree().process_frame
     var final_score: int = platform_session.get_score()
     var unlocked: bool = platform_session.is_achievement_unlocked()
     print("Native C++ score: ", final_score)
