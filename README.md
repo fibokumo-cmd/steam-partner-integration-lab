@@ -49,6 +49,8 @@ The `godot-cpp-extension/` project registers a native C++ `PlatformSession` node
 
 - [Extension source and build instructions](godot-cpp-extension/README.md)
 - [Technical walkthrough](docs/godot-cpp-gdextension-walkthrough.md)
+- [Playable Signal Sprint game guide](godot-cpp-extension/docs/playable-game-demo.md)
+- [Playable game scene](godot-cpp-extension/project/game.tscn)
 - [Automated Linux build workflow](.github/workflows/godot-cpp-extension.yml)
 
 The extension uses the official `godot-cpp` v10.0.0 stable bindings and targets the Godot 4.3 API baseline. GitHub Actions compiles the native library, imports the project in Godot 4.3 headless, verifies native class registration and behavior, and uploads the compiled library. The complete Linux runtime smoke test passed in [workflow run #18](https://github.com/fibokumo-cmd/steam-partner-integration-lab/actions/runs/49137131112).
