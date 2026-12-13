@@ -1,7 +1,7 @@
 import http from "node:http";
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 const { Pool } = pg;
@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const DATA_DIR = path.resolve(process.env.DATA_DIR || "./data");
 const DATA_FILE = path.join(DATA_DIR, "cases.json");
+const MIGRATIONS_DIR = path.join(path.dirname(new URL(import.meta.url).pathname), "migrations");
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: true } : undefined, max: 5, connectionTimeoutMillis: 5000 }) : null;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_BODY = 32 * 1024;
@@ -42,9 +43,31 @@ for (const user of users) {
   delete user.password;
 }
 
+async function runMigrations() {
+  if (!pool) return;
+  await pool.query("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  const files = (await readdir(MIGRATIONS_DIR)).filter(name => /^\\d+_[a-z0-9_]+\\.sql$/.test(name)).sort();
+  for (const name of files) {
+    const already = await pool.query("SELECT 1 FROM schema_migrations WHERE name = $1", [name]);
+    if (already.rowCount) continue;
+    const sql = await readFile(path.join(MIGRATIONS_DIR, name), "utf8");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(sql);
+      await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
 async function loadCases() {
   if (pool) {
-    await pool.query(`CREATE TABLE IF NOT EXISTS support_cases (id UUID PRIMARY KEY, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    await runMigrations();
     const result = await pool.query("SELECT payload FROM support_cases ORDER BY created_at DESC");
     return result.rows.map(row => row.payload);
   }
@@ -68,11 +91,10 @@ function persist() {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("DELETE FROM support_cases");
       for (const item of cases) {
         await client.query(
-          "INSERT INTO support_cases (id, payload, created_at) VALUES ($1, $2::jsonb, $3)",
-          [item.id, JSON.stringify(item), item.createdAt]
+          "INSERT INTO support_cases (id, payload, created_at, updated_at) VALUES ($1, $2::jsonb, $3, $4) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at",
+          [item.id, JSON.stringify(item), item.createdAt, item.updatedAt]
         );
       }
       await client.query("COMMIT");
@@ -86,9 +108,17 @@ function persist() {
   return writeQueue;
 }
 const audit = [];
-function recordAudit(actor, action, caseId) {
-  audit.push({ at: new Date().toISOString(), actor, action, caseId });
-  if (audit.length > 500) audit.shift();
+async function recordAudit(actor, action, caseId) {
+  const entry = { at: new Date().toISOString(), actor, action, caseId };
+  if (pool) {
+    await pool.query(
+      "INSERT INTO audit_events (actor, action, case_id, occurred_at) VALUES ($1, $2, $3, $4)",
+      [actor, action, caseId, entry.at]
+    );
+  } else {
+    audit.push(entry);
+    if (audit.length > 500) audit.shift();
+  }
 }
 function send(res, status, payload) {
   res.writeHead(status, {
@@ -178,14 +208,14 @@ async function handle(req, res, url) {
     loginAttempts.delete(ip);
     const token = randomBytes(32).toString("base64url");
     sessions.set(tokenHash(token), { email, role: record.role, expiresAt: Date.now() + SESSION_TTL_MS });
-    recordAudit(email, "login", null);
+    await recordAudit(email, "login", null);
     return send(res, 200, { token, expiresInSeconds: SESSION_TTL_MS / 1000, user: { email, role: record.role } });
   }
   if (url.pathname === "/api/logout" && req.method === "POST") {
     const auth = authenticate(req);
     if (!auth) return send(res, 401, { error: "Authentication required." });
     const key = tokenHash(req.headers.authorization.slice(7));
-    sessions.delete(key); recordAudit(auth.email, "logout", null);
+    sessions.delete(key); await recordAudit(auth.email, "logout", null);
     return send(res, 200, { ok: true });
   }
   const auth = authenticate(req);
@@ -193,7 +223,8 @@ async function handle(req, res, url) {
   if (url.pathname === "/api/me" && req.method === "GET") return send(res, 200, { email: auth.email, role: auth.role });
   if (url.pathname === "/api/audit" && req.method === "GET") {
     if (auth.role !== "admin") return send(res, 403, { error: "Admin role required." });
-    return send(res, 200, { entries: audit });
+    const entries = pool ? (await pool.query("SELECT id, occurred_at AS at, actor, action, case_id AS \"caseId\" FROM audit_events ORDER BY id DESC LIMIT 500")).rows : audit;
+    return send(res, 200, { entries });
   }
   if (url.pathname === "/api/cases" && req.method === "GET") {
     return send(res, 200, { cases: cases.map(c => ({ ...c, status: triage(c) })) });
@@ -203,7 +234,7 @@ async function handle(req, res, url) {
     const input = await body(req);
     const now = new Date().toISOString();
     const c = { ...safeCase(input), id: randomUUID(), createdAt: now, updatedAt: now, createdBy: auth.email };
-    cases.unshift(c); await persist(); recordAudit(auth.email, "case.created", c.id);
+    cases.unshift(c); await persist(); await recordAudit(auth.email, "case.created", c.id);
     return send(res, 201, { case: { ...c, status: triage(c) } });
   }
   const match = url.pathname.match(/^\/api\/cases\/([0-9a-f-]{36})$/i);
@@ -212,14 +243,16 @@ async function handle(req, res, url) {
     const index = cases.findIndex(c => c.id === match[1]);
     if (index < 0) return send(res, 404, { error: "Case not found." });
     const updated = { ...cases[index], ...safeCase(await body(req), cases[index]), updatedAt: new Date().toISOString() };
-    cases[index] = updated; await persist(); recordAudit(auth.email, "case.updated", updated.id);
+    cases[index] = updated; await persist(); await recordAudit(auth.email, "case.updated", updated.id);
     return send(res, 200, { case: { ...updated, status: triage(updated) } });
   }
   if (match && req.method === "DELETE") {
     if (auth.role !== "admin") return send(res, 403, { error: "Admin role required." });
     const index = cases.findIndex(c => c.id === match[1]);
     if (index < 0) return send(res, 404, { error: "Case not found." });
-    const [removed] = cases.splice(index, 1); await persist(); recordAudit(auth.email, "case.deleted", removed.id);
+    const [removed] = cases.splice(index, 1);
+    if (pool) await pool.query("DELETE FROM support_cases WHERE id = $1", [removed.id]);
+    await persist(); await recordAudit(auth.email, "case.deleted", removed.id);
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: "Route not found." });
