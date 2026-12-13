@@ -4,6 +4,19 @@
 
 namespace godot {
 
+PlatformSession::PlatformSession()
+    : platform_service(platform_demo::create_platform_service(platform_demo::PlatformBackend::Mock)) {
+    if (platform_service) {
+        platform_service->initialize();
+    }
+}
+
+PlatformSession::~PlatformSession() {
+    if (platform_service) {
+        platform_service->shutdown();
+    }
+}
+
 void PlatformSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("collect_signal"), &PlatformSession::collect_signal);
     ClassDB::bind_method(D_METHOD("reset_session"), &PlatformSession::reset_session);
@@ -14,15 +27,27 @@ void PlatformSession::_bind_methods() {
 }
 
 void PlatformSession::collect_signal() {
+    if (!platform_service || platform_service->state() != platform_demo::PlatformState::Ready) {
+        return;
+    }
+
     ++score;
     if (!achievement_unlocked && score >= achievement_threshold) {
-        achievement_unlocked = true;
-        emit_signal("achievement_unlocked", String("SIGNAL_COLLECTOR"));
+        const auto result = platform_service->unlock_achievement(achievement_id);
+        if (result.success) {
+            achievement_unlocked = true;
+            emit_signal("achievement_unlocked", String(achievement_id));
+        }
     }
+
+    platform_service->run_callbacks();
 }
 
 void PlatformSession::reset_session() {
     score = 0;
+    // A platform achievement is persistent in the backend. Resetting this
+    // local demo round must not imply that an already-unlocked achievement
+    // has been revoked remotely.
     achievement_unlocked = false;
 }
 
@@ -35,7 +60,15 @@ bool PlatformSession::is_achievement_unlocked() const {
 }
 
 String PlatformSession::get_platform_status() const {
-    return "Local C++ GDExtension mock; no live platform connection.";
+    if (!platform_service) {
+        return "Platform service factory returned no backend.";
+    }
+    if (platform_service->state() == platform_demo::PlatformState::Ready) {
+        const auto user = platform_service->current_user();
+        return String("Shared platform service: local mock; user: ") +
+            String(user.display_name.c_str());
+    }
+    return "Shared platform service is not ready.";
 }
 
 } // namespace godot
