@@ -6,7 +6,7 @@ This project builds a native C++ node for Godot using the official \`godot-cpp\`
 
 - Registering a native C++ \`Node\` with Godot's ClassDB.
 - Exposing C++ methods to GDScript.
-- Emitting a Godot signal from native C++ code when the mock or selected platform backend accepts an achievement request.
+- Emitting a Godot signal only after the selected backend confirms achievement completion; request acceptance is tracked separately.
 - Reusing the same \`IPlatformService\` interface and backend factory as the standalone C++ demo.
 - Keeping the Steamworks SDK optional and disabled by default.
 
@@ -70,6 +70,6 @@ A separate playable scene, \`project/game.tscn\`, demonstrates a small Signal Sp
 
 ## Scope and limitations
 
-Default builds use the local mock backend. Optional Steamworks builds call the Steamworks API, but this repository's Godot scene has not been validated against a real partner App ID, Steam client, or published application. A successful compile does not prove authentication, ownership, achievement configuration, server persistence, leaderboard setup, or release readiness. The adapter's asynchronous results must be checked rather than treating request acceptance as server confirmation.
+Default builds use the local mock backend. Optional Steamworks builds call the Steamworks API, but this repository's Godot scene has not been validated against a real partner App ID, Steam client, or published application. A successful compile does not prove authentication, ownership, achievement configuration, server persistence, leaderboard setup, or release readiness. The Godot-facing achievement signal is emitted only after the SDK-neutral operation snapshot reaches Succeeded. Steamworks request acceptance remains Pending until UserStatsStored_t reports success; failures do not mark the achievement unlocked.
 
 This is not an official Valve tool and is not affiliated with Valve. The GitHub Actions workflow validates the default mock build and smoke test; it does not validate the optional SDK-enabled configuration. Production work still requires platform-specific packaging, SDK/API review, lifecycle/error handling, and integration tests on each supported target.
