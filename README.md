@@ -1,5 +1,7 @@
 # Steam Partner Integration Lab
 
+![C++ build and tests](https://github.com/fibokumo-cmd/steam-partner-integration-lab/actions/workflows/cpp-ci.yml/badge.svg)
+
 A C++17 command-line diagnostic prototype and support documentation demonstrating a structured approach to investigating common game-launch and partner-integration support reports.
 
 ## What this demonstrates
@@ -37,6 +39,10 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+## Continuous integration
+
+GitHub Actions builds the C++17 project and runs the CTest suite on Ubuntu and Windows for pushes and pull requests targeting `main`. The workflow is defined in [`.github/workflows/cpp-ci.yml`](.github/workflows/cpp-ci.yml). A green badge indicates that the latest workflow run passed; it does not validate the separate Godot project.
 
 ## Run
 ```bash
