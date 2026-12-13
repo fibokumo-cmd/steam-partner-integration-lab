@@ -31,3 +31,15 @@ jobs:
 
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+  cpp-platform-demo:
+    name: C++ platform adapter demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S cpp-engine-demo -B cpp-engine-demo/build
+      - name: Build
+        run: cmake --build cpp-engine-demo/build --config Release
+      - name: Test
+        run: ctest --test-dir cpp-engine-demo/build --output-on-failure
