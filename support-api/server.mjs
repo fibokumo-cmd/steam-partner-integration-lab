@@ -3,12 +3,15 @@ import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, cre
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import pg from "pg";
+const { Pool } = pg;
 
 const scrypt = promisify(scryptCallback);
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const DATA_DIR = path.resolve(process.env.DATA_DIR || "./data");
 const DATA_FILE = path.join(DATA_DIR, "cases.json");
+const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: true } : undefined, max: 5, connectionTimeoutMillis: 5000 }) : null;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_BODY = 32 * 1024;
 const sessions = new Map();
@@ -40,6 +43,11 @@ for (const user of users) {
 }
 
 async function loadCases() {
+  if (pool) {
+    await pool.query(`CREATE TABLE IF NOT EXISTS support_cases (id UUID PRIMARY KEY, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    const result = await pool.query("SELECT payload FROM support_cases ORDER BY created_at DESC");
+    return result.rows.map(row => row.payload);
+  }
   await mkdir(DATA_DIR, { recursive: true });
   try {
     const parsed = JSON.parse(await readFile(DATA_FILE, "utf8"));
@@ -52,7 +60,29 @@ async function loadCases() {
 let cases = await loadCases();
 let writeQueue = Promise.resolve();
 function persist() {
-  writeQueue = writeQueue.then(() => writeFile(DATA_FILE, JSON.stringify(cases, null, 2), { mode: 0o600 }));
+  writeQueue = writeQueue.then(async () => {
+    if (!pool) {
+      await writeFile(DATA_FILE, JSON.stringify(cases, null, 2), { mode: 0o600 });
+      return;
+    }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM support_cases");
+      for (const item of cases) {
+        await client.query(
+          "INSERT INTO support_cases (id, payload, created_at) VALUES ($1, $2::jsonb, $3)",
+          [item.id, JSON.stringify(item), item.createdAt]
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
   return writeQueue;
 }
 const audit = [];
@@ -118,7 +148,12 @@ function triage(c) {
 function route(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type" }); return res.end(); }
-  if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", service: "partner-support-api", mode: "local-prototype" });
+  if (req.method === "GET" && url.pathname === "/health") try {
+    if (pool) await pool.query("SELECT 1");
+    return send(res, 200, { status: "ok", service: "partner-support-api", storage: pool ? "postgresql" : "local-json" });
+  } catch {
+    return send(res, 503, { status: "degraded", service: "partner-support-api" });
+  }
   return handle(req, res, url).catch(error => send(res, error.status || 500, { error: error.status ? error.message : "Internal server error" }));
 }
 async function handle(req, res, url) {
@@ -199,5 +234,13 @@ const server = http.createServer((req, res) => {
 });
 server.listen(PORT, HOST, () => {
   console.log("Partner Support API listening on http://" + HOST + ":" + PORT);
-  console.log("Local prototype only. Configure TLS and production storage before deployment.");
+  console.log("Storage: " + (pool ? "PostgreSQL" : "local JSON prototype"));
 });
+async function shutdown() {
+  server.close(async () => {
+    if (pool) await pool.end();
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
