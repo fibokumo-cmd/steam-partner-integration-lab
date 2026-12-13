@@ -58,12 +58,12 @@ A separate C++ case-triage module models evidence collection and escalation read
 
 ## Partner Support Desk dashboard
 
-A self-contained browser dashboard provides a visual layer for the case-triage workflow. It supports case creation, editing, search, status filtering, local persistence, JSON export, and a fictional sample record.
+An API-connected browser dashboard provides login, role-aware case actions, queue refresh, search, status filtering and JSON export.
 
 - [Open dashboard source](dashboard/index.html)
 - [Dashboard documentation](docs/partner-support-dashboard.md)
 
-The dashboard is a standalone front-end prototype. It stores records in browser localStorage and does not call the C++ library or a remote backend.
+The dashboard calls the reference Node.js API. Its bearer token stays in memory; the API stores case records in a local JSON file. The browser does not call the C++ library.
 
 ## Partner Support API
 
@@ -73,7 +73,7 @@ The `support-api/` directory contains a Node.js reference backend with seeded ad
 - [Setup, endpoints, role matrix and security limitations](support-api/README.md)
 - [Environment template](support-api/.env.example)
 
-This API is not yet wired into the browser dashboard. It is a local educational reference, not production-ready and not connected to Steam or Valve services.
+The API powers the browser dashboard as a local educational reference. It is not production-ready and is not connected to Steam or Valve services.
 
 ## Continuous integration
 
