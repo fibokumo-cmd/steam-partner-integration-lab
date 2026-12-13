@@ -1,0 +1,12 @@
+[configuration]
+entry_symbol = "fibonacci_platform_extension_init"
+compatibility_minimum = "4.3"
+reloadable = true
+
+[libraries]
+linux.debug.x86_64 = "res://bin/libfibonacci_platform_extension.so"
+linux.release.x86_64 = "res://bin/libfibonacci_platform_extension.so"
+windows.debug.x86_64 = "res://bin/fibonacci_platform_extension.dll"
+windows.release.x86_64 = "res://bin/fibonacci_platform_extension.dll"
+macos.debug = "res://bin/libfibonacci_platform_extension.dylib"
+macos.release = "res://bin/libfibonacci_platform_extension.dylib"
