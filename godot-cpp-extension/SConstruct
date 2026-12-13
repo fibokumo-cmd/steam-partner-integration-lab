@@ -16,12 +16,9 @@ if not (os.path.isdir("godot-cpp") and os.listdir("godot-cpp")):
 env = SConscript("godot-cpp/SConstruct", {"api_version": "4.3", "env": env, "customs": customs})
 env.Append(CPPPATH=["src/", "../cpp-engine-demo/include"])
 
-suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
-lib_filename = "{}{}{}{}".format(
-    env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX")
-)
-# Reuse the same SDK-independent service implementation and factory used by
-# cpp-engine-demo. This build deliberately selects Mock; it never links Steamworks.
+# Safe default: the extension always uses the local mock unless the developer
+# explicitly opts in and supplies an extracted, official Steamworks SDK.
+use_steamworks = ARGUMENTS.get("steamworks", "0") == "1"
 sources = [
     "src/platform_session.cpp",
     "src/register_types.cpp",
@@ -29,5 +26,52 @@ sources = [
     "../cpp-engine-demo/src/mock_platform_service.cpp",
     "../cpp-engine-demo/src/platform_service_factory.cpp",
 ]
+if use_steamworks:
+    sdk_root = ARGUMENTS.get("steamworks_sdk_root", "")
+    if not sdk_root:
+        print("Steamworks mode requires steamworks_sdk_root=/path/to/steamworks_sdk")
+        Exit(1)
+
+    sdk_public = os.path.join(sdk_root, "public")
+    if not os.path.isfile(os.path.join(sdk_public, "steam", "steam_api.h")):
+        print("Steamworks SDK header not found under: " + sdk_public)
+        Exit(1)
+
+    env.Append(CPPPATH=[sdk_public])
+    platform = env["platform"]
+    if platform == "linux":
+        sdk_lib_dir = os.path.join(sdk_root, "redistributable_bin", "linux64")
+        sdk_lib = os.path.join(sdk_lib_dir, "libsteam_api.so")
+        if not os.path.isfile(sdk_lib):
+            print("Steamworks Linux x86_64 library not found: " + sdk_lib)
+            Exit(1)
+        env.Append(LIBPATH=[sdk_lib_dir], LIBS=["steam_api"])
+        env.Append(LINKFLAGS=["-Wl,-rpath,$ORIGIN"])
+    elif platform == "windows":
+        sdk_lib_dir = os.path.join(sdk_root, "redistributable_bin", "win64")
+        sdk_lib = os.path.join(sdk_lib_dir, "steam_api64.lib")
+        if not os.path.isfile(sdk_lib):
+            print("Steamworks Windows x64 import library not found: " + sdk_lib)
+            Exit(1)
+        env.Append(LIBPATH=[sdk_lib_dir], LIBS=["steam_api64"])
+    elif platform in ("macos", "osx"):
+        sdk_lib_dir = os.path.join(sdk_root, "redistributable_bin", "osx")
+        sdk_lib = os.path.join(sdk_lib_dir, "libsteam_api.dylib")
+        if not os.path.isfile(sdk_lib):
+            print("Steamworks macOS library not found: " + sdk_lib)
+            Exit(1)
+        env.Append(LIBPATH=[sdk_lib_dir], LIBS=["steam_api"])
+        env.Append(LINKFLAGS=["-Wl,-rpath,@loader_path"])
+    else:
+        print("Steamworks backend is not configured for SCons platform: " + str(platform))
+        Exit(1)
+
+    sources.append("../cpp-engine-demo/src/steamworks_platform_service.cpp")
+    env.Append(CPPDEFINES=["PLATFORM_DEMO_WITH_STEAMWORKS"])
+
+suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
+lib_filename = "{}{}{}{}".format(
+    env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX")
+)
 library = env.SharedLibrary("project/bin/{}".format(lib_filename), source=sources)
 Default(library)
