@@ -71,7 +71,8 @@ This is an educational reference implementation, not a hardened production servi
 
 - Case data is stored in a local JSON file, not a transactional database. The audit trail and login throttling are in-memory and reset on restart.
 - There is no TLS termination, persistent identity provider, MFA, account recovery, organization/tenant isolation, secret manager, backup/restore, retention policy, or formal security review.
-- The API does not yet connect the browser dashboard to the backend; the existing dashboard remains a separate localStorage demo.
+- The dashboard now calls this API for login, case listing, creation, updates, resolution, deletion and JSON export. The API URL is configurable in the sign-in form. For a separately hosted dashboard, set `ALLOWED_ORIGIN` to its exact origin and configure HTTPS at the deployment edge.
+- The browser keeps the bearer token in memory only; reloading the page signs the user out. The API stores case data in a local JSON file, so this is still a single-process demonstration.
 - Do not expose this service to the public internet or enter real partner information, personal data, credentials, access tokens, or unredacted logs.
 - Before production, use a managed identity provider, HTTPS, a transactional database, durable append-only audit storage, tenant-scoped authorization, secure secret management, backups, monitoring, and independent security testing.
 
