@@ -1,63 +1,64 @@
 # Steam Partner Integration Lab
 
-A C++17 command-line diagnostic prototype and support documentation demonstrating a structured approach to investigating common Steam game-launch and partner-integration support cases.
+A C++17 command-line diagnostic prototype and support documentation demonstrating a structured approach to investigating common game-launch and partner-integration support reports.
 
 ## What this demonstrates
-- Translating a support report into a reproducible diagnostic checklist.
-- Validating local preconditions before escalating a platform issue.
-- Producing actionable, non-sensitive diagnostic output.
-- Documenting a support workflow and sample case clearly.
+- Parsing and validating a configuration file.
+- Detecting missing, duplicate, unknown, and malformed configuration values.
+- Separating diagnostic logic from the command-line interface.
+- Producing severity-labelled support output.
+- Testing valid input, invalid input, duplicate keys, and diagnostic outcomes.
+- Documenting a reproducible support workflow.
 
 ## Project structure
 ```
 .
 ├── CMakeLists.txt
 ├── README.md
+├── examples/app-config.example.ini
+├── src/diagnostics.cpp
+├── src/diagnostics.hpp
 ├── src/main.cpp
+├── tests/diagnostics_test.cpp
 └── docs/
     ├── support-runbook.md
     └── sample-support-case.md
 ```
 
 ## Scope and limitations
-This is an educational diagnostic simulator. It does **not** use the Steamworks SDK, authenticate with Steam, inspect a real Steam client, validate an actual license, or call Valve services. Inputs represent checks an engineer or support specialist might verify during an investigation. It is not an official Valve tool and is not affiliated with Valve.
+This is an educational diagnostic simulator. It does **not** use the Steamworks SDK, authenticate with Steam, inspect a real Steam client, validate an actual license, or call Valve services. Configuration values are manually supplied examples, not live platform state. It is not an official Valve tool and is not affiliated with Valve.
 
-For actual integration work, consult the official [Steamworks Documentation](https://partner.steamgames.com/doc/home) and the SDK documentation available to Steamworks partners.
+For genuine integration work, consult the official [Steamworks Documentation](https://partner.steamgames.com/doc/home) and the SDK documentation available to Steamworks partners.
 
 ## Build
 Requirements: a C++17-compatible compiler and CMake 3.16 or newer.
 ```bash
 cmake -S . -B build
 cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 ## Run
 ```bash
-./build/steam_support_diagnostics --client-running yes --appid 480 --user-context same --license yes --app-available yes
+./build/steam_support_diagnostics --config examples/app-config.example.ini
 ```
+Copy the example file and set `client_running=false` to simulate a reported missing-client condition. These are illustrative inputs; the program does not query any application.
 
-To simulate a missing client:
-```bash
-./build/steam_support_diagnostics --client-running no --appid 480 --user-context same --license yes --app-available yes
-```
+## Configuration format
+One `key=value` pair per line. Blank lines and lines beginning with `#` or `;` are ignored.
 
-The App ID and checks are illustrative inputs only. This prototype does not query the status of App ID 480 or any other application.
-
-## Diagnostic dimensions
-| Check | What it represents |
+| Key | Accepted values |
 |---|---|
-| Client running | Whether the user has started the Steam client |
-| App ID supplied | Whether the report identifies the intended application |
-| User context | Whether the game and client run in the expected user context |
-| License present | Whether the user is entitled to access the application |
-| App available | Whether the application is available to the account/region |
+| `client_running` | `true/false`, `yes/no`, `1/0` |
+| `app_id` | Digits only |
+| `user_context` | `same` or `different` |
+| `license_present` | `true/false`, `yes/no`, `1/0` |
+| `app_available` | `true/false`, `yes/no`, `1/0` |
 
-## Suggested extensions
-1. Add structured JSON output for ticketing-system ingestion.
-2. Add unit tests for argument parsing and diagnostic outcomes.
-3. Add a redacted log-collection interface.
-4. Integrate genuine Steamworks SDK checks only in an authorized development environment.
-5. Add platform-specific troubleshooting notes.
+All five keys are required. Unknown and duplicate keys are rejected.
+
+## Support workflow
+The simulator complements—not replaces—the investigation process in [the support runbook](docs/support-runbook.md). Collect reproducible steps and appropriately redacted evidence before drawing conclusions.
 
 ## Author
 Alamin Safiyanu · [GitHub @fibokumo-cmd](https://github.com/fibokumo-cmd) · [X @kumo_eth](https://x.com/kumo_eth)
