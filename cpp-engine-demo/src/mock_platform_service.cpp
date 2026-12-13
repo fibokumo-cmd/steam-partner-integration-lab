@@ -27,8 +27,19 @@ PlatformResult MockPlatformService::unlock_achievement(const std::string& id) {
     if (state_ != PlatformState::Ready) return PlatformResult::fail(PlatformError::NotInitialized, "Platform service is not initialized.");
     if (id.empty()) return PlatformResult::fail(PlatformError::InvalidArgument, "Achievement identifier cannot be empty.");
     if (!user_.is_signed_in) return PlatformResult::fail(PlatformError::UserUnavailable, "No signed-in platform user is available.");
-    if (std::find(unlocked_achievements_.begin(), unlocked_achievements_.end(), id) == unlocked_achievements_.end()) unlocked_achievements_.push_back(id);
-    return PlatformResult::ok("Achievement accepted by local mock.");
+    if (achievement_operation_.snapshot().status == AsyncOperationStatus::Pending)
+        return PlatformResult::fail(PlatformError::BackendRejected, "An achievement request is already pending.");
+    if (achievement_operation_.snapshot().status != AsyncOperationStatus::Idle)
+        achievement_operation_.reset();
+    if (!achievement_operation_.begin(id, "Local mock achievement request pending."))
+        return PlatformResult::fail(PlatformError::BackendRejected, "Could not begin achievement operation.");
+    if (std::find(unlocked_achievements_.begin(), unlocked_achievements_.end(), id) == unlocked_achievements_.end())
+        unlocked_achievements_.push_back(id);
+    achievement_operation_.complete(true, "Local mock confirmed achievement unlock.");
+    return PlatformResult::ok("Local mock accepted and immediately confirmed the achievement.");
+}
+AsyncOperationSnapshot MockPlatformService::achievement_operation() const {
+    return achievement_operation_.snapshot();
 }
 PlatformResult MockPlatformService::submit_score(const std::string& id, int score) {
     if (state_ != PlatformState::Ready) return PlatformResult::fail(PlatformError::NotInitialized, "Platform service is not initialized.");
