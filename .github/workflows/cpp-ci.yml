@@ -41,6 +41,9 @@ jobs:
       - name: Check support API syntax
         run: node --check support-api/server.mjs
 
+      - name: Test support API integration
+        run: node --test support-api/test/server.test.mjs
+
   cpp-platform-demo:
     name: C++ platform adapter demo
     runs-on: ubuntu-latest
