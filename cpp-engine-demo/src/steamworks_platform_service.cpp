@@ -112,6 +112,9 @@ PlatformResult SteamworksPlatformService::unlock_achievement(
         return achievement_store_result_;
     }
 
+    if (achievement_operation_.snapshot().status != AsyncOperationStatus::Pending) {
+        achievement_operation_.reset();
+    }
     achievement_operation_.begin(achievement_id, "Achievement store pending.");
     achievement_store_result_ = PlatformResult::ok(
         "Achievement store request accepted; await UserStatsStored_t for the server result.");
@@ -139,6 +142,9 @@ PlatformResult SteamworksPlatformService::submit_score(
                                     "ISteamUserStats is unavailable.");
     }
 
+    if (leaderboard_operation_.snapshot().status != AsyncOperationStatus::Pending) {
+        leaderboard_operation_.reset();
+    }
     if (!leaderboard_operation_.begin(leaderboard_id, "Leaderboard lookup pending.")) {
         return PlatformResult::fail(PlatformError::BackendRejected,
                                     "A previous leaderboard operation must finish or be reset first.");
