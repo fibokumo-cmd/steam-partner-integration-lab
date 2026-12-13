@@ -9,6 +9,7 @@ A C++17 sample showing how gameplay code can communicate with a game-platform se
 - `MockPlatformService`: local implementation for deterministic testing.
 - `SteamworksPlatformService`: optional SDK-backed implementation, built only when explicitly enabled and an official SDK path is supplied.
 - `GameSession`: game logic that requests achievements and score submission without importing vendor SDK headers.
+- `AsyncOperation`: SDK-independent pending/success/failure/cancel state tracker used by the optional adapter.
 
 ## Lifecycle contract
 
@@ -62,3 +63,12 @@ cmake --build build-steam --config Release
 This builds the `platform_demo_steamworks` library against the SDK found under the supplied root. It has not been compiled or runtime-tested in this repository environment because no SDK package or authorized Steam test environment was supplied. The standard mock build remains the verified CI path.
 
 The adapter starts achievement persistence and leaderboard operations asynchronously. Its result accessors distinguish local request acceptance from later callback confirmation. A production API should replace these polling accessors with explicit operation handles/events.
+
+
+## Asynchronous integration test harness
+
+The callback-driven adapter now maps achievement-store and leaderboard outcomes into an SDK-independent operation tracker. This makes pending, success, failure, duplicate callback, and shutdown-cancellation transitions testable without requiring the Steamworks SDK.
+
+Run the state-machine suite with the normal CMake/CTest commands above. See [the async integration test harness](docs/async-integration-test-harness.md).
+
+These tests validate the shared state tracker and mock-independent lifecycle rules. They are not a substitute for testing callbacks against the official Steamworks SDK and an authorized development app.
