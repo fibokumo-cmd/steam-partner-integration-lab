@@ -72,3 +72,8 @@ The callback-driven adapter now maps achievement-store and leaderboard outcomes 
 Run the state-machine suite with the normal CMake/CTest commands above. See [the async integration test harness](docs/async-integration-test-harness.md).
 
 These tests validate the shared state tracker and mock-independent lifecycle rules. They are not a substitute for testing callbacks against the official Steamworks SDK and an authorized development app.
+
+
+## Selectable platform backends
+
+The demo now creates its platform implementation through `create_platform_service()`. The mock is always available. An SDK-enabled build selects the Steamworks adapter; a build without the official SDK reports that the Steamworks backend is unavailable rather than silently falling back to mock behavior. See [backend selection architecture](docs/backend-selection.md). A factory test is registered with CTest.
