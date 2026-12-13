@@ -1,56 +1,56 @@
 # Native C++ Godot 4 GDExtension
 
-This project adds a native C++ node to Godot through the official `godot-cpp` bindings. It targets the Godot 4.3 GDExtension API for a conservative compatibility baseline.
+This project builds a native C++ node for Godot using the official `godot-cpp` bindings. It targets the Godot 4.3 GDExtension API baseline.
 
 ## What it demonstrates
 
-- Registering a native C++ class with Godot's ClassDB.
+- Registering a native C++ `Node` with Godot's ClassDB.
 - Exposing C++ methods to GDScript.
-- Emitting a Godot signal from native C++ code.
-- Keeping a small game-session state machine in C++.
-- Building a shared library with SCons and godot-cpp.
+- Emitting a Godot signal from native C++ code when a mock achievement threshold is reached.
+- Keeping game-session state in native code.
+- Building a shared library with SCons and the official bindings.
 
 ## Prerequisites
 
-- Godot 4.3 or later (use a compatible standard build).
-- A C++17 compiler and platform build tools.
-- Python 3 and SCons.
-- Git.
+- Godot 4.3 or later (standard build with GDExtension support).
+- A C++ compiler and platform build tools.
+- Python 3, Git, and SCons.
 
-## Get the C++ bindings
+## Get the pinned C++ bindings
 
 From this directory:
 
 ```bash
-git clone --depth 1 https://github.com/godotengine/godot-cpp.git
+git clone --depth 1 --branch 10.0.0-stable https://github.com/godotengine/godot-cpp.git
+python -m pip install scons
 ```
 
-The build script targets API 4.3. The bindings repository is maintained by the Godot project; use its versioning guidance if changing the API baseline.
+The build script sets `api_version=4.3`. The official `godot-cpp` v10 line supports Godot 4.3 and later; extensions built against an earlier API baseline are generally more compatible with later minor releases than the reverse.
 
 ## Build
 
 From this directory:
 
 ```bash
-python -m pip install scons
-scons platform=linux
+scons platform=linux target=template_debug -j2
 ```
 
-For Windows, use an appropriate Windows C++ toolchain and run `scons platform=windows`.
+The resulting library is written to `project/bin/`, where the `.gdextension` file expects it. For Windows, use a Windows C++ toolchain and `scons platform=windows target=template_debug`; use the matching release target for release builds.
 
 ## Run
 
-Open `project/project.godot` in Godot 4.3+ and run the project. The console should report that the native extension loaded, print a score of five, and show the mock achievement signal.
+Open `project/project.godot` in Godot 4.3+ after building the library. Run the project. The scene-side smoke test creates the registered `PlatformSession`, connects to its `achievement_unlocked` signal, collects five signals, and prints the native score and mock event to the output panel.
 
 ## Architecture
 
-- `src/platform_session.*`: native Node-derived class, callable methods, state and signal.
-- `src/register_types.*`: extension entry point and ClassDB registration.
-- `project/bin/fibonacci_platform.gdextension`: maps Godot platform targets to built shared libraries.
-- `project/main.gd`: minimal scene-side smoke test.
+- `src/platform_session.hpp/.cpp`: native Node-derived class, methods, local state, and signal.
+- `src/register_types.hpp/.cpp`: GDExtension entry point and ClassDB registration.
+- `SConstruct`: build script against the pinned `godot-cpp` source.
+- `project/bin/fibonacci_platform.gdextension`: platform library mapping.
+- `project/main.gd` and `project/main.tscn`: scene-side smoke test.
 
 ## Scope and limitations
 
-This is a local demonstration. It does not use Steamworks, authenticate a user, inspect game ownership, unlock a real platform achievement, submit a live leaderboard score, or contact Valve. The status string explicitly identifies the adapter as a local mock. This repository is not an official Valve tool and is not affiliated with Valve.
+This is a native Godot extension with a local mock platform status. It does not use Steamworks, authenticate a Steam user, inspect game ownership, unlock a real platform achievement, submit a live leaderboard score, or contact Valve. It is not an official Valve tool and is not affiliated with Valve.
 
-The sample is intentionally small. Production extensions should add platform-specific builds, lifecycle/error handling, API compatibility tests, and integration tests on each supported target.
+The GitHub Actions workflow verifies Linux compilation and the expected shared-library output. It does not launch Godot, so runtime loading still needs to be checked in the Godot editor. Production work would also require platform-specific builds, lifecycle/error handling, and integration tests for each supported target.
