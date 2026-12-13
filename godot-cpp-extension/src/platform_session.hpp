@@ -15,6 +15,7 @@ class PlatformSession : public Node {
 private:
     int score = 0;
     bool achievement_unlocked = false;
+    bool achievement_request_pending = false;
     static constexpr int achievement_threshold = 5;
     static constexpr const char* achievement_id = "SIGNAL_COLLECTOR";
     std::unique_ptr<platform_demo::IPlatformService> platform_service;
