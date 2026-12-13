@@ -10,6 +10,7 @@ PlatformSession::PlatformSession()
 #else
     : platform_service(platform_demo::create_platform_service(platform_demo::PlatformBackend::Mock)) {
 #endif
+    set_process(true);
     if (platform_service) {
         platform_service->initialize();
     }
@@ -30,6 +31,15 @@ void PlatformSession::_bind_methods() {
     ADD_SIGNAL(MethodInfo("achievement_unlocked", PropertyInfo(Variant::STRING, "achievement_id")));
 }
 
+void PlatformSession::_process(double delta) {
+    (void)delta;
+    if (platform_service && platform_service->state() == platform_demo::PlatformState::Ready) {
+        // Steamworks asynchronous callbacks must be pumped continuously, not
+        // only when the player presses a gameplay button.
+        platform_service->run_callbacks();
+    }
+}
+
 void PlatformSession::collect_signal() {
     if (!platform_service || platform_service->state() != platform_demo::PlatformState::Ready) {
         return;
@@ -44,7 +54,6 @@ void PlatformSession::collect_signal() {
         }
     }
 
-    platform_service->run_callbacks();
 }
 
 void PlatformSession::reset_session() {
