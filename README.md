@@ -56,6 +56,15 @@ A separate C++ case-triage module models evidence collection and escalation read
 - [Support runbook](docs/support-runbook.md)
 - [Sample support case](docs/sample-support-case.md)
 
+## Partner Support Desk dashboard
+
+A self-contained browser dashboard provides a visual layer for the case-triage workflow. It supports case creation, editing, search, status filtering, local persistence, JSON export, and a fictional sample record.
+
+- [Open dashboard source](dashboard/index.html)
+- [Dashboard documentation](docs/partner-support-dashboard.md)
+
+The dashboard is a standalone front-end prototype. It stores records in browser localStorage and does not call the C++ library or a remote backend.
+
 ## Continuous integration
 
 The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The separate GDExtension workflow compiles the native Godot extension on Linux. A successful compile does not substitute for launching the project in Godot and testing runtime behavior.
