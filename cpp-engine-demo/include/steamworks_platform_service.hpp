@@ -4,6 +4,7 @@
 
 #include <steam/steam_api.h>
 
+#include <memory>
 #include <string>
 
 namespace platform_demo {
@@ -43,7 +44,7 @@ private:
 
     CCallResult<SteamworksPlatformService, LeaderboardFindResult_t> leaderboard_find_call_;
     CCallResult<SteamworksPlatformService, LeaderboardScoreUploaded_t> leaderboard_upload_call_;
-    STEAM_CALLBACK(SteamworksPlatformService, on_user_stats_stored, UserStatsStored_t);
+    std::unique_ptr<CCallback<SteamworksPlatformService, UserStatsStored_t>> user_stats_stored_callback_;
 };
 
 } // namespace platform_demo
