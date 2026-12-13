@@ -29,6 +29,10 @@ PlatformResult SteamworksPlatformService::initialize() {
     }
 
     owns_steam_initialization_ = true;
+    // Callback listeners must be created only after SteamAPI_Init succeeds.
+    user_stats_stored_callback_ = std::make_unique<
+        CCallback<SteamworksPlatformService, UserStatsStored_t>>(
+            this, &SteamworksPlatformService::on_user_stats_stored);
     state_ = PlatformState::Ready;
     return PlatformResult::ok("Steamworks initialized.");
 }
@@ -49,6 +53,7 @@ PlatformResult SteamworksPlatformService::shutdown() {
     state_ = PlatformState::ShuttingDown;
     leaderboard_find_call_.Cancel();
     leaderboard_upload_call_.Cancel();
+    user_stats_stored_callback_.reset();
     pending_leaderboard_id_.clear();
     pending_score_ = -1;
     SteamAPI_Shutdown();
