@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <istream>
 #include <ostream>
 #include <set>
 #include <sstream>
