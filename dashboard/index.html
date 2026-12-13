@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Local partner support case dashboard prototype.">
+<title>Partner Support Desk · Integration Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--panel2:#172238;--line:#293650;--text:#edf3ff;--muted:#9aabc5;--accent:#8db7ff;--green:#73d6ad;--amber:#f2c879;--red:#ff9292}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -15%,#20345a 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+.shell{max-width:1180px;margin:auto;padding:34px 22px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:28px}.brand{display:flex;gap:13px;align-items:center}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8db7ff,#6de0bd);display:grid;place-items:center;color:#0b1425;font-weight:900;font-size:19px}.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}.brand h1{font-size:19px;margin:2px 0 0}.topnote{font-size:12px;color:var(--muted);text-align:right}
+.hero{margin:20px 0 24px}.hero h2{font-size:clamp(25px,4vw,36px);line-height:1.12;margin:0 0 9px;letter-spacing:-.035em}.hero p{margin:0;color:var(--muted);max-width:680px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.stat,.panel{background:linear-gradient(180deg,rgba(23,34,56,.95),rgba(18,26,45,.96));border:1px solid var(--line);border-radius:16px}.stat{padding:16px}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:27px;margin-top:4px;letter-spacing:-.03em}
+.layout{display:grid;grid-template-columns:minmax(290px,.85fr) minmax(0,1.4fr);gap:16px;align-items:start}.panel{padding:19px}.panel h3{margin:0 0 15px;font-size:16px}.field{margin-bottom:13px}.field label{display:block;font-size:12px;color:#c5d2e7;margin-bottom:6px}.field input,.field select,.field textarea,.toolbar input,.toolbar select{width:100%;border:1px solid #354560;border-radius:9px;background:#0d1628;color:var(--text);padding:10px 11px;font:inherit;outline:none}.field textarea{min-height:75px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus,.toolbar input:focus,.toolbar select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8db7ff20}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checks{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin:7px 0 15px}.checks label{display:flex;align-items:center;gap:8px;font-size:12px;color:#c5d2e7}.checks input{accent-color:#8db7ff}.btn{border:1px solid #45618a;background:#25416b;color:#f5f8ff;padding:10px 14px;border-radius:9px;font-weight:700;cursor:pointer}.btn:hover{filter:brightness(1.13)}.btn.secondary{background:#17243a;border-color:#354560;color:#d9e5f7}.btn.danger{background:#40252e;border-color:#70404b}.actions{display:flex;gap:8px;flex-wrap:wrap}.toolbar{display:flex;gap:9px;margin-bottom:13px}.toolbar input{flex:1;min-width:110px}.toolbar select{width:155px}
+.case-list{display:grid;gap:9px}.case{border:1px solid var(--line);background:#101a2d;border-radius:12px;padding:14px;cursor:pointer}.case:hover{border-color:#58749e}.case-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.case h4{font-size:14px;margin:0 0 5px}.meta{font-size:11px;color:var(--muted)}.pill{font-size:10px;padding:4px 8px;border-radius:99px;white-space:nowrap;font-weight:750;background:#28354b;color:#c8d8ee}.pill.needs{background:#443a26;color:var(--amber)}.pill.investigating{background:#243a5a;color:#a9cbff}.pill.ready{background:#1d4038;color:var(--green)}.pill.resolved{background:#293448;color:#b9c8dc}.empty{padding:28px 14px;text-align:center;color:var(--muted);border:1px dashed #354560;border-radius:12px}
+.detail{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.detail h4{margin:0 0 8px}.detail p{font-size:13px;color:#c4d1e5;white-space:pre-wrap}.detail ul{padding-left:18px;color:#c4d1e5;font-size:12px}.foot{margin-top:22px;color:var(--muted);font-size:11px}.notice{border:1px solid #66522c;background:#302819;color:#f0d7a3;border-radius:10px;padding:11px 13px;font-size:12px;margin:18px 0}.hidden{display:none!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.shell{padding:22px 13px 40px}.top{align-items:flex-start}.topnote{max-width:110px}.grid2{grid-template-columns:1fr}.toolbar{flex-direction:column}.toolbar select{width:100%}.checks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top">
+ <div class="brand"><div class="mark">PS</div><div><div class="eyebrow">Integration Lab</div><h1>Partner Support Desk</h1></div></div>
+ <div class="topnote">LOCAL PROTOTYPE<br>Data stays in this browser</div>
+</header>
+<section class="hero"><h2>Turn partner issues into<br>actionable support cases.</h2><p>A lightweight case-management interface for capturing impact, reproduction evidence, investigation progress and escalation readiness.</p></section>
+<div class="notice"><strong>Prototype boundary:</strong> This dashboard stores records in browser localStorage only. It does not connect to Steam, Valve, a backend, or any account service. Do not enter credentials, tokens, private user data or unredacted logs.</div>
+<section class="stats" aria-label="Case summary">
+ <div class="stat"><span>Total cases</span><strong id="total">0</strong></div><div class="stat"><span>Needs information</span><strong id="needs">0</strong></div><div class="stat"><span>Investigating</span><strong id="investigating">0</strong></div><div class="stat"><span>Ready / resolved</span><strong id="closed">0</strong></div>
+</section>
+<main class="layout">
+<section class="panel">
+ <h3 id="formTitle">Create support case</h3>
+ <form id="caseForm">
+  <div class="field"><label for="summary">Issue summary *</label><input id="summary" maxlength="120" required placeholder="e.g. Launch fails after recent update"></div>
+  <div class="grid2">
+   <div class="field"><label for="appId">App ID (numeric) *</label><input id="appId" inputmode="numeric" pattern="[0-9]+" maxlength="20" required placeholder="Illustrative ID"></div>
+   <div class="field"><label for="impact">Impact scope *</label><select id="impact"><option value="">Select scope</option><option>Single user</option><option>Multiple users</option><option>All users</option></select></div>
+  </div>
+  <div class="field"><label for="repro">Reproduction steps</label><textarea id="repro" maxlength="1500" placeholder="Minimal, repeatable steps (avoid personal data)"></textarea></div>
+  <div class="field"><label for="expected">Expected behavior</label><textarea id="expected" maxlength="700" placeholder="What should happen?"></textarea></div>
+  <div class="field"><label for="actual">Actual behavior</label><textarea id="actual" maxlength="700" placeholder="What happens instead?"></textarea></div>
+  <div class="grid2">
+   <div class="field"><label for="observed">First observed (date/time)</label><input id="observed" type="datetime-local"></div>
+   <div class="field"><label for="changes">Recent changes reviewed?</label><select id="changes"><option value="no">Not yet</option><option value="yes">Yes</option></select></div>
+  </div>
+  <div class="checks">
+   <label><input type="checkbox" id="reproRecorded"> Reproduction recorded</label>
+   <label><input type="checkbox" id="expectedRecorded"> Expected / actual recorded</label>
+   <label><input type="checkbox" id="timestampRecorded"> Timestamp recorded</label>
+   <label><input type="checkbox" id="logsRedacted"> Logs reviewed and redacted</label>
+  </div>
+  <div class="field"><label for="notes">Investigation notes (redacted)</label><textarea id="notes" maxlength="1200" placeholder="Tests performed, results, open questions…"></textarea></div>
+  <div class="actions"><button class="btn" type="submit" id="saveBtn">Save case</button><button class="btn secondary" type="button" id="resetBtn">Clear form</button><button class="btn secondary hidden" type="button" id="cancelBtn">Cancel edit</button></div>
+ </form>
+</section>
+<section class="panel">
+ <div class="case-head"><h3>Case queue</h3><div class="actions"><button class="btn secondary" id="exportBtn" type="button">Export JSON</button><button class="btn secondary" id="sampleBtn" type="button">Load sample</button></div></div>
+ <div class="toolbar"><input id="search" placeholder="Search cases…" aria-label="Search cases"><select id="filter"><option value="all">All statuses</option><option value="Needs information">Needs information</option><option value="Investigating">Investigating</option><option value="Ready to escalate">Ready to escalate</option><option value="Resolved">Resolved</option></select></div>
+ <div class="case-list" id="caseList"><div class="empty">No cases yet. Create one or load the sample record.</div></div>
+ <div id="caseDetail" class="detail hidden" aria-live="polite"></div>
+</section>
+</main>
+<footer class="foot">Steam Partner Integration Lab · Educational support-workflow prototype · No Valve affiliation</footer>
+</div>
+<script>
+(() => {
+ const KEY='partner-support-desk-v1';
+ const $=id=>document.getElementById(id);
+ let cases=[],editing=null,selected=null;
+ const fields=['summary','appId','impact','repro','expected','actual','observed','changes','notes'];
+ const checkFields=['reproRecorded','expectedRecorded','timestampRecorded','logsRedacted'];
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const id=()=> 'CASE-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
+ function load(){try{const raw=localStorage.getItem(KEY);cases=raw?JSON.parse(raw):[];if(!Array.isArray(cases))cases=[];}catch(e){cases=[];alert('Local storage could not be read. The dashboard will run in temporary memory for this session.');}}
+ function persist(){try{localStorage.setItem(KEY,JSON.stringify(cases));}catch(e){alert('Could not save to browser storage. Export your cases as JSON before closing this page.');}}
+ function status(c){
+  if(c.resolved)return 'Resolved';
+  const complete=!!(c.summary&&/^\d+$/.test(c.appId)&&c.impact&&c.reproRecorded&&c.expectedRecorded&&c.timestampRecorded&&c.changes==='yes');
+  if(!complete)return 'Needs information';
+  return c.logsRedacted?'Ready to escalate':'Investigating';
+ }
+ function readForm(){
+  const c={};fields.forEach(k=>c[k]=$(k).value.trim());checkFields.forEach(k=>c[k]=$(k).checked);
+  c.reproRecorded=c.reproRecorded||!!c.repro;c.expectedRecorded=c.expectedRecorded||!!(c.expected&&c.actual);
+  c.timestampRecorded=c.timestampRecorded||!!c.observed;
+  return c;
+ }
+ function fill(c){fields.forEach(k=>$(k).value=c[k]||'');checkFields.forEach(k=>$(k).checked=!!c[k]);}
+ function clear(){editing=null;$('caseForm').reset();$('formTitle').textContent='Create support case';$('saveBtn').textContent='Save case';$('cancelBtn').classList.add('hidden');}
+ function save(e){e.preventDefault();const c=readForm();if(!/^\d+$/.test(c.appId)){alert('App ID must contain digits only.');return;}if(!c.impact){alert('Select the impact scope.');return;}
+  if(editing){const i=cases.findIndex(x=>x.id===editing);if(i>=0)cases[i]={...cases[i],...c,updatedAt:new Date().toISOString()};}
+  else cases.unshift({...c,id:id(),createdAt:new Date().toISOString(),resolved:false});
+  persist();clear();render(); }
+ function render(){
+  const counts={'Needs information':0,'Investigating':0,'Ready to escalate':0,'Resolved':0};
+  cases.forEach(c=>counts[status(c)]++);
+  $('total').textContent=cases.length;$('needs').textContent=counts['Needs information'];$('investigating').textContent=counts['Investigating'];$('closed').textContent=counts['Ready to escalate']+counts.Resolved;
+  const q=$('search').value.toLowerCase(),f=$('filter').value;
+  const visible=cases.filter(c=>(f==='all'||status(c)===f)&&[c.id,c.summary,c.appId,c.notes].join(' ').toLowerCase().includes(q));
+  $('caseList').innerHTML=visible.length?visible.map(c=>{const s=status(c),cls=s==='Needs information'?'needs':s==='Investigating'?'investigating':s==='Ready to escalate'?'ready':'resolved';return '<article class="case" data-id="'+esc(c.id)+'" tabindex="0" role="button"><div class="case-head"><div><h4>'+esc(c.summary)+'</h4><div class="meta">'+esc(c.id)+' · App '+esc(c.appId)+' · '+esc(c.impact)+'</div></div><span class="pill '+cls+'">'+esc(s)+'</span></div></article>';}).join(''):'<div class="empty">No matching cases.</div>';
+  document.querySelectorAll('.case').forEach(el=>{el.addEventListener('click',()=>detail(el.dataset.id));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(el.dataset.id);}});});
+  if(selected&&!cases.some(c=>c.id===selected)){selected=null;$('caseDetail').classList.add('hidden');}
+ }
+ function detail(key){
+  selected=key;const c=cases.find(x=>x.id===key);if(!c)return;const s=status(c),box=$('caseDetail');box.classList.remove('hidden');
+  box.innerHTML='<div class="case-head"><h4>'+esc(c.id)+' · Case details</h4><span class="pill">'+esc(s)+'</span></div>'+
+  '<p><strong>Summary:</strong> '+esc(c.summary)+'\n<strong>Impact:</strong> '+esc(c.impact)+'\n<strong>First observed:</strong> '+esc(c.observed||'Not recorded')+'\n<strong>Expected:</strong> '+esc(c.expected||'Not recorded')+'\n<strong>Actual:</strong> '+esc(c.actual||'Not recorded')+'\n<strong>Reproduction:</strong> '+esc(c.repro||'Not recorded')+'\n<strong>Notes:</strong> '+esc(c.notes||'None')+'</p>'+
+  '<ul><li>Recent changes reviewed: '+(c.changes==='yes'?'Yes':'No')+'</li><li>Logs redacted: '+(c.logsRedacted?'Yes':'No')+'</li><li>Root cause: Not asserted by this prototype</li></ul>'+
+  '<div class="actions"><button class="btn secondary" id="editCase">Edit</button><button class="btn secondary" id="resolveCase">'+(c.resolved?'Reopen':'Mark resolved')+'</button><button class="btn danger" id="deleteCase">Delete</button></div>';
+  $('editCase').onclick=()=>{editing=c.id;fill(c);$('formTitle').textContent='Edit '+c.id;$('saveBtn').textContent='Update case';$('cancelBtn').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});};
+  $('resolveCase').onclick=()=>{c.resolved=!c.resolved;persist();render();detail(c.id);};
+  $('deleteCase').onclick=()=>{if(confirm('Delete '+c.id+' from this browser?')){cases=cases.filter(x=>x.id!==c.id);persist();render();}};
+ }
+ $('caseForm').addEventListener('submit',save);$('resetBtn').onclick=clear;$('cancelBtn').onclick=clear;
+ $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
+ $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),cases},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='partner-support-cases.json';a.click();URL.revokeObjectURL(url);};
+ $('sampleBtn').onclick=()=>{if(cases.some(c=>c.id==='CASE-DEMO-001'))return;cases.unshift({id:'CASE-DEMO-001',summary:'Application launch fails after recent update',appId:'480',impact:'Multiple users',repro:'1. Launch the application.\n2. Observe exit before the main menu.',expected:'Main menu loads.',actual:'Application exits during startup.',observed:'2026-12-13T09:30',changes:'yes',notes:'Fictional example. Root cause not confirmed.',reproRecorded:true,expectedRecorded:true,timestampRecorded:true,logsRedacted:true,resolved:false,createdAt:new Date().toISOString()});persist();render();};
+ load();render();
+})();
+</script>
+</body>
+</html>
