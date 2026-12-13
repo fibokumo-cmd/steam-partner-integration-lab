@@ -67,14 +67,17 @@ if(PLATFORM_DEMO_ENABLE_STEAMWORKS)
     target_include_directories(platform_demo_steamworks
         PUBLIC include "${STEAMWORKS_INCLUDE_DIR}")
     target_link_libraries(platform_demo_steamworks PUBLIC platform_demo PRIVATE "${STEAMWORKS_LIBRARY}")
+
+    add_executable(steamworks_adapter_smoke src/steamworks_smoke.cpp)
+    target_link_libraries(steamworks_adapter_smoke PRIVATE platform_demo_steamworks)
     if(MSVC)
         target_compile_options(platform_demo_steamworks PRIVATE /W4)
     else()
         target_compile_options(platform_demo_steamworks PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
-    # Stage the official runtime beside the demo executable for local smoke tests.
-    add_custom_command(TARGET platform_adapter_demo POST_BUILD
+    # Stage the official runtime beside the opt-in SDK smoke executable.
+    add_custom_command(TARGET steamworks_adapter_smoke POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${STEAMWORKS_RUNTIME}" "$<TARGET_FILE_DIR:platform_adapter_demo>")
+        "${STEAMWORKS_RUNTIME}" "$<TARGET_FILE_DIR:steamworks_adapter_smoke>")
 endif()
