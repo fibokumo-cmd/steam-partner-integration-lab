@@ -145,7 +145,7 @@ function triage(c) {
   if (!complete) return "Needs information";
   return c.logsRedacted ? "Ready to escalate" : "Investigating";
 }
-function route(req, res) {
+async function route(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type" }); return res.end(); }
   if (req.method === "GET" && url.pathname === "/health") try {
