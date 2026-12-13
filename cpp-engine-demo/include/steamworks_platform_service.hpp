@@ -33,6 +33,7 @@ public:
     AsyncOperationSnapshot leaderboard_operation() const;
 
 private:
+    void on_user_stats_stored(UserStatsStored_t* callback);
     void on_leaderboard_found(LeaderboardFindResult_t* callback, bool io_failure);
     void on_leaderboard_score_uploaded(LeaderboardScoreUploaded_t* callback, bool io_failure);
 
