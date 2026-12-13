@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const apiDir = path.resolve(here, "..");
+const adminEmail = "admin@example.test";
+const adminPassword = "test-admin-password-long-123";
+const viewerEmail = "viewer@example.test";
+const viewerPassword = "test-viewer-password-long-456";
+let child;
+let base;
+let dataDir;
+let adminToken;
+let viewerToken;
+
+async function freePort() {
+  const server = createServer();
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+async function api(pathname, { token, ...options } = {}) {
+  const headers = { "content-type": "application/json", ...(options.headers || {}) };
+  if (token) headers.authorization = "Bearer " + token;
+  const response = await fetch(base + pathname, { ...options, headers });
+  return { status: response.status, body: await response.json() };
+}
+async function waitForServer() {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error("API process exited with code " + child.exitCode);
+    try {
+      const response = await fetch(base + "/health");
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("API did not become ready within 10 seconds.");
+}
+
+test("support API authentication, roles, case lifecycle and audit", async t => {
+  dataDir = await mkdtemp(path.join(os.tmpdir(), "partner-support-api-"));
+  const port = await freePort();
+  base = "http://127.0.0.1:" + port;
+  child = spawn(process.execPath, ["server.mjs"], {
+    cwd: apiDir,
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      DATA_DIR: dataDir,
+      SUPPORT_ADMIN_EMAIL: adminEmail,
+      SUPPORT_ADMIN_PASSWORD: adminPassword,
+      SUPPORT_VIEWER_EMAIL: viewerEmail,
+      SUPPORT_VIEWER_PASSWORD: viewerPassword
+    },
+    stdio: "ignore"
+  });
+  t.after(async () => {
+    if (child && child.exitCode === null) {
+      child.kill();
+      await new Promise(resolve => child.once("exit", resolve));
+    }
+    if (dataDir) await rm(dataDir, { recursive: true, force: true });
+  });
+
+  await waitForServer();
+  const adminLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
+  assert.equal(adminLogin.status, 200);
+  adminToken = adminLogin.body.token;
+  const viewerLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: viewerEmail, password: viewerPassword }) });
+  assert.equal(viewerLogin.status, 200);
+  viewerToken = viewerLogin.body.token;
+
+  const payload = {
+    summary: "Test launch failure", appId: "480", impact: "Multiple users",
+    repro: "Start app; observe failure.", expected: "Main menu opens.",
+    actual: "App exits.", observed: "2026-12-13T09:30", changes: "yes",
+    notes: "Synthetic test case.", reproRecorded: true, expectedRecorded: true,
+    timestampRecorded: true, logsRedacted: true, resolved: false
+  };
+  const created = await api("/api/cases", { token: adminToken, method: "POST", body: JSON.stringify(payload) });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.case.status, "Ready to escalate");
+  const caseId = created.body.case.id;
+
+  const list = await api("/api/cases", { token: viewerToken });
+  assert.equal(list.status, 200);
+  assert.equal(list.body.cases.length, 1);
+  assert.equal(list.body.cases[0].id, caseId);
+
+  const denied = await api("/api/cases", { token: viewerToken, method: "POST", body: JSON.stringify(payload) });
+  assert.equal(denied.status, 403);
+
+  const updated = await api("/api/cases/" + caseId, {
+    token: adminToken, method: "PUT", body: JSON.stringify({ ...payload, resolved: true })
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.case.status, "Resolved");
+
+  const audit = await api("/api/audit", { token: adminToken });
+  assert.equal(audit.status, 200);
+  assert.ok(audit.body.entries.some(entry => entry.action === "case.created" && entry.caseId === caseId));
+
+  const deleted = await api("/api/cases/" + caseId, { token: adminToken, method: "DELETE" });
+  assert.equal(deleted.status, 200);
+  const logout = await api("/api/logout", { token: viewerToken, method: "POST" });
+  assert.equal(logout.status, 200);
+  const revoked = await api("/api/me", { token: viewerToken });
+  assert.equal(revoked.status, 401);
+});
