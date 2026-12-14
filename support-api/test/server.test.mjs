@@ -98,6 +98,13 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(created.body.case.status, "Ready to escalate");
   const caseId = created.body.case.id;
 
+  const secretSubmission = await api("/api/cases", {
+    token: adminToken,
+    method: "POST",
+    body: JSON.stringify({ ...payload, notes: "password=example-super-secret-value" })
+  });
+  assert.equal(secretSubmission.status, 400, "case text containing a likely credential is rejected");
+
   if (process.env.DATABASE_URL) {
     const secondPort = await freePort();
     base2 = "http://127.0.0.1:" + secondPort;
