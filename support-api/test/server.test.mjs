@@ -14,7 +14,9 @@ const adminPassword = "test-admin-password-long-123";
 const viewerEmail = "viewer@example.test";
 const viewerPassword = "test-viewer-password-long-456";
 let child;
+let child2;
 let base;
+let base2;
 let dataDir;
 let adminToken;
 let viewerToken;
@@ -32,17 +34,20 @@ async function api(pathname, { token, ...options } = {}) {
   const response = await fetch(base + pathname, { ...options, headers });
   return { status: response.status, body: await response.json() };
 }
-async function waitForServer() {
+async function waitForInstance(process, url) {
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error("API process exited with code " + child.exitCode);
+    if (process.exitCode !== null) throw new Error("API process exited with code " + process.exitCode);
     try {
-      const response = await fetch(base + "/health");
+      const response = await fetch(url + "/health");
       if (response.ok) return;
     } catch {}
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   throw new Error("API did not become ready within 10 seconds.");
+}
+async function waitForServer() {
+  return waitForInstance(child, base);
 }
 
 test("support API authentication, roles, case lifecycle and audit", async t => {
@@ -64,9 +69,11 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
     stdio: "ignore"
   });
   t.after(async () => {
-    if (child && child.exitCode === null) {
-      child.kill();
-      await new Promise(resolve => child.once("exit", resolve));
+    for (const process of [child, child2]) {
+      if (process && process.exitCode === null) {
+        process.kill();
+        await new Promise(resolve => process.once("exit", resolve));
+      }
     }
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
   });
@@ -90,6 +97,42 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(created.status, 201);
   assert.equal(created.body.case.status, "Ready to escalate");
   const caseId = created.body.case.id;
+
+  if (process.env.DATABASE_URL) {
+    const secondPort = await freePort();
+    base2 = "http://127.0.0.1:" + secondPort;
+    child2 = spawn(process.execPath, ["server.mjs"], {
+      cwd: apiDir,
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        PORT: String(secondPort),
+        DATA_DIR: dataDir,
+        SUPPORT_ADMIN_EMAIL: adminEmail,
+        SUPPORT_ADMIN_PASSWORD: adminPassword,
+        SUPPORT_VIEWER_EMAIL: viewerEmail,
+        SUPPORT_VIEWER_PASSWORD: viewerPassword
+      },
+      stdio: "ignore"
+    });
+    await waitForInstance(child2, base2);
+    const secondLoginResponse = await fetch(base2 + "/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: adminEmail, password: adminPassword })
+    });
+    assert.equal(secondLoginResponse.status, 200);
+    const secondLogin = await secondLoginResponse.json();
+    const secondUpdate = await fetch(base2 + "/api/cases/" + caseId, {
+      method: "PUT",
+      headers: { "content-type": "application/json", authorization: "Bearer " + secondLogin.token },
+      body: JSON.stringify({ summary: "Updated by second API instance" })
+    });
+    assert.equal(secondUpdate.status, 200);
+    const firstInstanceRead = await api("/api/cases", { token: viewerToken });
+    assert.equal(firstInstanceRead.body.cases.find(item => item.id === caseId).summary, "Updated by second API instance",
+      "one API instance observes writes made by another instance");
+  }
 
   const list = await api("/api/cases", { token: viewerToken });
   assert.equal(list.status, 200);
