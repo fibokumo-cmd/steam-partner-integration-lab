@@ -1,0 +1,70 @@
+name: Software factory — build, test and package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package-linux:
+    name: Build and package Linux demos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up CMake and compiler
+        run: |
+          cmake --version
+          c++ --version
+
+      - name: Configure root diagnostics project
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build root diagnostics project
+        run: cmake --build build --parallel
+
+      - name: Test root diagnostics project
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Configure platform adapter project
+        run: cmake -S cpp-engine-demo -B cpp-engine-demo/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build platform adapter project
+        run: cmake --build cpp-engine-demo/build --parallel
+
+      - name: Test platform adapter project
+        run: ctest --test-dir cpp-engine-demo/build --output-on-failure
+
+      - name: Assemble distributable package
+        shell: bash
+        run: |
+          mkdir -p dist
+          install -m 0755 build/steam_support_diagnostics dist/steam_support_diagnostics
+          install -m 0755 cpp-engine-demo/build/platform_adapter_demo dist/platform_adapter_demo
+          cp README.md dist/README.md
+          cat > dist/BUILD-MANIFEST.txt <<EOF
+          Steam Partner Integration Lab — Linux build
+          Commit: ${GITHUB_SHA}
+          Workflow: ${GITHUB_WORKFLOW}
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          Build type: Release
+          C++ standard: C++17
+          Backend: local mock / simulator
+          Steamworks SDK: not included
+          Live Valve services: not contacted
+          EOF
+          sha256sum dist/* > dist/SHA256SUMS
+          tar -czf steam-partner-integration-lab-linux.tar.gz -C dist .
+
+      - name: Upload reproducible build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: steam-partner-integration-lab-linux-${{ github.sha }}
+          path: steam-partner-integration-lab-linux.tar.gz
+          if-no-files-found: error
+          retention-days: 30
