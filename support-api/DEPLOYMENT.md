@@ -47,3 +47,12 @@ Login-attempt counters are stored in `login_rate_limits` and updated atomically 
 Configured user identities and password hashes are still loaded from environment variables at startup. This is not a full identity lifecycle: there is no user invitation, password reset, MFA, account suspension workflow or immediate role-change propagation. Do not use shared or real partner accounts.
 
 When deployed behind a reverse proxy, verify how client IP addresses are supplied before relying on IP-based throttling. The API intentionally does not trust arbitrary forwarded-IP headers. A deployment-specific trusted-proxy policy must be designed and tested before production exposure.
+
+
+## Audit integrity and sensitive-data controls
+
+PostgreSQL-backed case creation, updates and deletion now write the corresponding audit event in the same database transaction. If either the case mutation or audit insert fails, the transaction rolls back, preventing an unaudited case change from being committed. The local JSON demonstration mode still uses best-effort in-memory audit history and is not suitable for multi-instance or production use.
+
+Case text fields are checked for common credential patterns (private-key headers, common API/access-token labels, bearer tokens and selected provider token prefixes). Matching submissions are rejected with a validation error instead of being stored. This is a heuristic guardrail, not a complete secret scanner: it can miss unfamiliar formats and may flag benign text. Users must still redact diagnostic material before submission, and production deployments should add a dedicated secret-scanning/redaction layer before persistence and before any export.
+
+The `logsRedacted` field remains a user-declared workflow flag; it does not prove that attached or pasted logs have been inspected. The current API does not accept file attachments. Do not submit real credentials, private partner data, personal information or confidential Valve material to this demonstration.
