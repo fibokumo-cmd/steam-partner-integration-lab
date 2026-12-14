@@ -73,7 +73,7 @@ Roles remain fixed by the dedicated environment-variable slots (`SUPPORT_ADMIN_*
 
 ## Dependency audit and software bill of materials
 
-The GitHub Actions workflow `.github/workflows/dependency-security.yml` audits the support API's production dependency tree for high- and critical-severity advisories on relevant pushes and pull requests, and on a weekly schedule. It generates a CycloneDX JSON software bill of materials (SBOM) and retains it as a workflow artifact for 30 days. The workflow resolves the declared semver ranges into a temporary lockfile for each run; it does not currently commit a lockfile, so exact dependency resolution can change between runs. For a release-grade build, commit and review a lockfile and install with `npm ci` from that reviewed lockfile.
+The GitHub Actions workflow `.github/workflows/dependency-security.yml` audits the support API's production dependency tree for high- and critical-severity advisories on relevant pushes and pull requests, and on a weekly schedule. It generates a CycloneDX JSON software bill of materials (SBOM) and retains it as a workflow artifact for 30 days. The support API now commits `package-lock.json`; Docker builds install the exact reviewed dependency tree with `npm ci --omit=dev`.
 
 
 ## Compose deployment boundaries
@@ -84,7 +84,7 @@ The Compose database password is interpolated into a PostgreSQL connection URL. 
 
 ## Release reproducibility status
 
-A committed `package-lock.json` is not yet present. The current Docker build installs the declared production dependency range at image-build time, and the dependency workflow generates a temporary lockfile for each run. These checks detect known advisories but do not yet provide bit-for-bit reproducible dependency resolution. Before tagging a release or deploying a public staging instance, generate and review a lockfile using Node.js 22/npm in a network-enabled development environment, commit it, then change the Docker build to use `npm ci --omit=dev`. Do not claim a reproducible image until that lockfile is committed and CI builds from it.
+`support-api/package-lock.json` is committed with lockfile version 3 and was generated and validated in the Node.js 22 GitHub Actions environment. The Dockerfile uses `npm ci --omit=dev --ignore-scripts`, so dependency resolution is pinned to the committed lockfile. CI must continue to validate clean installs and container builds whenever the manifest or lockfile changes.
 
 ## Staging acceptance checks
 
