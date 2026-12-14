@@ -7,9 +7,10 @@ Requirements: Docker Engine and Docker Compose plugin.
 Set secrets in your shell (do not put real credentials in source control):
 
 ```bash
-export POSTGRES_PASSWORD='use-a-long-random-database-secret'
+export POSTGRES_PASSWORD='use-a-long-random-url-safe-database-secret'
 export SUPPORT_ADMIN_EMAIL='admin@example.test'
 export SUPPORT_ADMIN_PASSWORD='use-a-different-long-random-secret'
+# Keep POSTGRES_PASSWORD URL-safe because Compose embeds it in DATABASE_URL.
 docker compose up --build
 ```
 
@@ -67,9 +68,30 @@ Case editing and status changes send the version they originally read using `If-
 
 Set `SUPPORT_DISABLED_EMAILS` to a comma-separated list of configured email addresses to disable those accounts at API startup. Disabled accounts are excluded from password authentication; with PostgreSQL-backed sessions, an existing session for a disabled account is rejected and revoked on its next authenticated request. Remove an address from the list and restart the API to re-enable it. At least one enabled admin account must remain configured. Each configured role must use a unique email address; the API fails startup rather than silently allowing a later role entry to overwrite an earlier one.
 
-Roles remain fixed by the dedicated environment-variable slots (`SUPPORT_ADMIN_*`, `SUPPORT_AGENT_*`, `SUPPORT_VIEWER_*)); request payloads cannot assign roles. This is a lightweight operational disable switch, not a full user directory or immediate central identity-provider revocation. Environment changes require a restart and should be managed through the deployment secret/configuration system.
+Roles remain fixed by the dedicated environment-variable slots (`SUPPORT_ADMIN_*`, `SUPPORT_AGENT_*`, `SUPPORT_VIEWER_*`); request payloads cannot assign roles. This is a lightweight operational disable switch, not a full user directory or immediate central identity-provider revocation. Environment changes require a restart and should be managed through the deployment secret/configuration system.
 
 
 ## Dependency audit and software bill of materials
 
 The GitHub Actions workflow `.github/workflows/dependency-security.yml` audits the support API's production dependency tree for high- and critical-severity advisories on relevant pushes and pull requests, and on a weekly schedule. It generates a CycloneDX JSON software bill of materials (SBOM) and retains it as a workflow artifact for 30 days. The workflow resolves the declared semver ranges into a temporary lockfile for each run; it does not currently commit a lockfile, so exact dependency resolution can change between runs. For a release-grade build, commit and review a lockfile and install with `npm ci` from that reviewed lockfile.
+
+
+## Compose deployment boundaries
+
+The repository-root `compose.yaml` starts PostgreSQL and the API, waits for PostgreSQL health before starting the API, and defines health checks for both services. The API port is bound to host loopback only (`127.0.0.1:8787`); PostgreSQL has no published host port. This is a local/staging foundation, not a public production ingress. For remote staging, place the API behind a TLS-terminating proxy or managed platform ingress, restrict network access, set the exact `ALLOWED_ORIGIN`, and use platform-managed secrets. Do not change the Compose port binding to `0.0.0.0` for convenience.
+
+The Compose database password is interpolated into a PostgreSQL connection URL. Use a URL-safe random value for this local Compose setup; if using a password containing reserved URL characters, percent-encode it in the connection URL or supply a separately constructed secret URL. Keep all secrets out of committed files.
+
+## Release reproducibility status
+
+A committed `package-lock.json` is not yet present. The current Docker build installs the declared production dependency range at image-build time, and the dependency workflow generates a temporary lockfile for each run. These checks detect known advisories but do not yet provide bit-for-bit reproducible dependency resolution. Before tagging a release or deploying a public staging instance, generate and review a lockfile using Node.js 22/npm in a network-enabled development environment, commit it, then change the Docker build to use `npm ci --omit=dev`. Do not claim a reproducible image until that lockfile is committed and CI builds from it.
+
+## Staging acceptance checks
+
+1. Confirm both containers report healthy and `GET /health` returns `storage: postgresql`.
+2. Verify the API is reachable only through the intended private ingress; PostgreSQL must remain private.
+3. Verify admin, agent and viewer permissions with synthetic accounts, including disabled-account rejection.
+4. Create, update, resolve and delete a synthetic case; confirm stale updates return `409` and missing `If-Match` returns `428`.
+5. Restart the API and confirm synthetic case data and PostgreSQL-backed sessions behave as expected.
+6. Verify backups are enabled and complete a restore drill before using any important data.
+7. Keep real partner information, personal data and credentials out of this portfolio environment.
