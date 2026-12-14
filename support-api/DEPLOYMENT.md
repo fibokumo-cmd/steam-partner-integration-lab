@@ -61,3 +61,10 @@ The `logsRedacted` field remains a user-declared workflow flag; it does not prov
 ## Concurrent update protection
 
 Case editing and status changes send the version they originally read using `If-Match`. The API applies an update only when the stored `updatedAt` still matches that version. A concurrent change causes HTTP `409 Conflict`, allowing the client to refresh rather than silently overwrite newer work. An update without `If-Match` is rejected with HTTP `428 Precondition Required`. This protects the database-backed API across multiple instances; the local JSON mode remains a single-process demonstration only.
+
+
+## Configured account disable and role consistency
+
+Set `SUPPORT_DISABLED_EMAILS` to a comma-separated list of configured email addresses to disable those accounts at API startup. Disabled accounts are excluded from password authentication; with PostgreSQL-backed sessions, an existing session for a disabled account is rejected and revoked on its next authenticated request. Remove an address from the list and restart the API to re-enable it. At least one enabled admin account must remain configured. Each configured role must use a unique email address; the API fails startup rather than silently allowing a later role entry to overwrite an earlier one.
+
+Roles remain fixed by the dedicated environment-variable slots (`SUPPORT_ADMIN_*`, `SUPPORT_AGENT_*`, `SUPPORT_VIEWER_*)); request payloads cannot assign roles. This is a lightweight operational disable switch, not a full user directory or immediate central identity-provider revocation. Environment changes require a restart and should be managed through the deployment secret/configuration system.
