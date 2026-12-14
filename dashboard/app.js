@@ -166,7 +166,15 @@
     if (!/^\d{1,20}$/.test(data.appId)) return message("App ID must contain 1–20 digits.", true);
     if (!data.impact) return message("Select the impact scope.", true);
     try {
-      if (editing) await request("/api/cases/" + editing, { method: "PUT", body: JSON.stringify(data) });
+      if (editing) {
+        const current = cases.find(item => item.id === editing);
+        if (!current) throw new Error("Case is no longer available. Refresh and try again.");
+        await request("/api/cases/" + editing, {
+          method: "PUT",
+          headers: { "if-match": '"' + current.updatedAt + '"' },
+          body: JSON.stringify(data)
+        });
+      }
       else await request("/api/cases", { method: "POST", body: JSON.stringify(data) });
       clearForm();
       await refresh();
@@ -211,7 +219,11 @@
       $("resolveCase").onclick = async () => {
         try {
           const updated = { ...item, resolved: !item.resolved };
-          await request("/api/cases/" + item.id, { method: "PUT", body: JSON.stringify(updated) });
+          await request("/api/cases/" + item.id, {
+            method: "PUT",
+            headers: { "if-match": '"' + item.updatedAt + '"' },
+            body: JSON.stringify(updated)
+          });
           await refresh();
           message("Case status updated.");
         } catch (error) { message(error.message, true); }
