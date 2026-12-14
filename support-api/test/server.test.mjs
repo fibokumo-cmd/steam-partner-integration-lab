@@ -204,3 +204,36 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   const revoked = await api("/api/me", { token: viewerToken });
   assert.equal(revoked.status, 401);
 });
+
+
+test("disabled configured accounts cannot authenticate", async t => {
+  const disabledPort = await freePort();
+  const disabledBase = "http://127.0.0.1:" + disabledPort;
+  const disabledProcess = spawn(process.execPath, ["server.mjs"], {
+    cwd: apiDir,
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(disabledPort),
+      SUPPORT_ADMIN_EMAIL: adminEmail,
+      SUPPORT_ADMIN_PASSWORD: adminPassword,
+      SUPPORT_VIEWER_EMAIL: viewerEmail,
+      SUPPORT_VIEWER_PASSWORD: viewerPassword,
+      SUPPORT_DISABLED_EMAILS: viewerEmail
+    },
+    stdio: "ignore"
+  });
+  t.after(async () => {
+    if (disabledProcess.exitCode === null) {
+      disabledProcess.kill();
+      await new Promise(resolve => disabledProcess.once("exit", resolve));
+    }
+  });
+  await waitForInstance(disabledProcess, disabledBase);
+  const response = await fetch(disabledBase + "/api/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: viewerEmail, password: viewerPassword })
+  });
+  assert.equal(response.status, 401, "disabled account credentials are not accepted");
+});
