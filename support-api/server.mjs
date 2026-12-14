@@ -150,6 +150,63 @@ async function deleteCase(id) {
   );
   return result.rows[0]?.payload || null;
 }
+
+async function insertCaseAndAudit(item, actor) {
+  if (!pool) {
+    await insertCase(item);
+    await recordAudit(actor, "case.created", item.id);
+    return item;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("INSERT INTO support_cases (id, payload, created_at, updated_at) VALUES ($1, $2::jsonb, $3, $4)", [item.id, JSON.stringify(item), item.createdAt, item.updatedAt]);
+    await client.query("INSERT INTO audit_events (actor, action, case_id, occurred_at) VALUES ($1, $2, $3, NOW())", [actor, "case.created", item.id]);
+    await client.query("COMMIT");
+    return item;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+async function updateCaseAndAudit(item, actor) {
+  if (!pool) {
+    const saved = await updateCase(item);
+    if (saved) await recordAudit(actor, "case.updated", saved.id);
+    return saved;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query("UPDATE support_cases SET payload = $2::jsonb, updated_at = $3 WHERE id = $1 RETURNING payload", [item.id, JSON.stringify(item), item.updatedAt]);
+    if (!result.rowCount) { await client.query("ROLLBACK"); return null; }
+    await client.query("INSERT INTO audit_events (actor, action, case_id, occurred_at) VALUES ($1, $2, $3, NOW())", [actor, "case.updated", item.id]);
+    await client.query("COMMIT");
+    return result.rows[0].payload;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+async function deleteCaseAndAudit(id, actor) {
+  if (!pool) {
+    const removed = await deleteCase(id);
+    if (removed) await recordAudit(actor, "case.deleted", removed.id);
+    return removed;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query("DELETE FROM support_cases WHERE id = $1 RETURNING payload", [id]);
+    if (!result.rowCount) { await client.query("ROLLBACK"); return null; }
+    await client.query("INSERT INTO audit_events (actor, action, case_id, occurred_at) VALUES ($1, $2, $3, NOW())", [actor, "case.deleted", id]);
+    await client.query("COMMIT");
+    return result.rows[0].payload;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
 const audit = [];
 async function recordAudit(actor, action, caseId) {
   const entry = { at: new Date().toISOString(), actor, action, caseId };
@@ -253,6 +310,15 @@ async function clearLoginLimit(ip) {
   if (pool) await pool.query("DELETE FROM login_rate_limits WHERE ip_address = $1", [ip]);
   else loginAttempts.delete(ip);
 }
+function containsSensitiveMaterial(value) {
+  const patterns = [
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+    /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\s*[:=]\s*[^\s,;]{8,}/i,
+    /\bBearer\s+[A-Za-z0-9._~+\/-]{20,}/i,
+    /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,})\b/i
+  ];
+  return patterns.some(pattern => pattern.test(value));
+}
 function safeCase(input, prior = {}) {
   const allowed = ["summary", "appId", "impact", "repro", "expected", "actual", "observed", "changes", "notes", "reproRecorded", "expectedRecorded", "timestampRecorded", "logsRedacted", "resolved"];
   const value = { ...prior };
@@ -262,6 +328,7 @@ function safeCase(input, prior = {}) {
   if (!["Single user", "Multiple users", "All users"].includes(value.impact)) throw Object.assign(new Error("Invalid impact scope."), { status: 400 });
   for (const key of ["repro", "expected", "actual", "notes"]) {
     if (typeof value[key] !== "string" || value[key].length > 1500) throw Object.assign(new Error("Invalid text field: " + key), { status: 400 });
+    if (containsSensitiveMaterial(value[key])) throw Object.assign(new Error("Potential credential or secret detected in " + key + ". Remove passwords, access tokens, private keys and session cookies before submitting."), { status: 400 });
   }
   for (const key of ["reproRecorded", "expectedRecorded", "timestampRecorded", "logsRedacted", "resolved"]) {
     if (typeof value[key] !== "boolean") throw Object.assign(new Error("Invalid boolean field: " + key), { status: 400 });
@@ -331,7 +398,7 @@ async function handle(req, res, url) {
     const input = await body(req);
     const now = new Date().toISOString();
     const c = { ...safeCase(input), id: randomUUID(), createdAt: now, updatedAt: now, createdBy: auth.email };
-    await insertCase(c); await recordAudit(auth.email, "case.created", c.id);
+    await insertCaseAndAudit(c, auth.email);
     return send(res, 201, { case: { ...c, status: triage(c) } });
   }
   const match = url.pathname.match(/^\/api\/cases\/([0-9a-f-]{36})$/i);
@@ -340,16 +407,14 @@ async function handle(req, res, url) {
     const prior = await findCase(match[1]);
     if (!prior) return send(res, 404, { error: "Case not found." });
     const updated = { ...prior, ...safeCase(await body(req), prior), updatedAt: new Date().toISOString() };
-    const saved = await updateCase(updated);
+    const saved = await updateCaseAndAudit(updated, auth.email);
     if (!saved) return send(res, 404, { error: "Case not found." });
-    await recordAudit(auth.email, "case.updated", saved.id);
     return send(res, 200, { case: { ...saved, status: triage(saved) } });
   }
   if (match && req.method === "DELETE") {
     if (auth.role !== "admin") return send(res, 403, { error: "Admin role required." });
-    const removed = await deleteCase(match[1]);
+    const removed = await deleteCaseAndAudit(match[1], auth.email);
     if (!removed) return send(res, 404, { error: "Case not found." });
-    await recordAudit(auth.email, "case.deleted", removed.id);
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: "Route not found." });
