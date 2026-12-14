@@ -116,16 +116,9 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
       stdio: "ignore"
     });
     await waitForInstance(child2, base2);
-    const secondLoginResponse = await fetch(base2 + "/api/login", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: adminEmail, password: adminPassword })
-    });
-    assert.equal(secondLoginResponse.status, 200);
-    const secondLogin = await secondLoginResponse.json();
     const secondUpdate = await fetch(base2 + "/api/cases/" + caseId, {
       method: "PUT",
-      headers: { "content-type": "application/json", authorization: "Bearer " + secondLogin.token },
+      headers: { "content-type": "application/json", authorization: "Bearer " + adminToken },
       body: JSON.stringify({ summary: "Updated by second API instance" })
     });
     assert.equal(secondUpdate.status, 200);
@@ -170,9 +163,8 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
       stdio: "ignore"
     });
     await waitForServer();
-    const restartedLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
-    assert.equal(restartedLogin.status, 200);
-    adminToken = restartedLogin.body.token;
+    const restoredSession = await api("/api/me", { token: adminToken });
+    assert.equal(restoredSession.status, 200, "database-backed session survives API restart");
     const persistedCases = await api("/api/cases", { token: adminToken });
     assert.ok(persistedCases.body.cases.some(item => item.id === caseId), "case data survives API restart");
     const persistedAudit = await api("/api/audit", { token: adminToken });
