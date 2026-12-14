@@ -36,3 +36,14 @@ When `DATABASE_URL` is configured, PostgreSQL is the source of truth for case re
 This is still a portfolio prototype, not production-ready. The audit log, sessions and login throttling remain in memory. Password hashes are derived at process startup from environment-provided passwords; there is no persistent user directory, MFA, identity federation, password rotation workflow or account recovery. The database connection string must be managed as a secret. The API still keeps sessions and login throttling in process memory, and its configured users are loaded from environment variables at startup. The local JSON fallback is intended only for a single-process demo. PostgreSQL case operations now use the database as the source of truth, but audit writes are not yet transactionally coupled to case mutations, and concurrent edits do not yet use optimistic locking.
 
 Before any real deployment: use a managed identity provider, TLS, least-privilege database credentials, durable append-only audit events, tenant-scoped authorization, migrations, backups, restore drills, structured monitoring, dependency scanning, security headers/CSP, and independent penetration testing. Do not use actual partner data or secrets in this project.
+
+
+## Authentication state
+
+With PostgreSQL configured, opaque bearer-session token hashes are stored in `support_sessions`; raw tokens are never persisted. Session expiry is refreshed on authenticated requests and logout revokes the database record. This allows a session issued by one API instance to be used by another instance and to survive an API process restart.
+
+Login-attempt counters are stored in `login_rate_limits` and updated atomically in PostgreSQL, so instances share the same per-remote-address limit. Without PostgreSQL, sessions and throttling remain process-local and are suitable only for a single-process demonstration.
+
+Configured user identities and password hashes are still loaded from environment variables at startup. This is not a full identity lifecycle: there is no user invitation, password reset, MFA, account suspension workflow or immediate role-change propagation. Do not use shared or real partner accounts.
+
+When deployed behind a reverse proxy, verify how client IP addresses are supplied before relying on IP-based throttling. The API intentionally does not trust arbitrary forwarded-IP headers. A deployment-specific trusted-proxy policy must be designed and tested before production exposure.
