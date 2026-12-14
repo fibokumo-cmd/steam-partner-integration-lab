@@ -1,0 +1,59 @@
+name: Dependency security and SBOM
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "support-api/package.json"
+      - "support-api/package-lock.json"
+      - ".github/workflows/dependency-security.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "support-api/package.json"
+      - "support-api/package-lock.json"
+      - ".github/workflows/dependency-security.yml"
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-and-sbom:
+    name: Audit API dependencies and generate SBOM
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: support-api
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: support-api/package.json
+
+      - name: Generate lockfile from declared dependency ranges
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Install production dependencies from lockfile
+        run: npm ci --omit=dev --ignore-scripts
+
+      - name: Audit production dependency tree
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Generate CycloneDX SBOM
+        run: npx --yes @cyclonedx/cyclonedx-npm --output-file sbom.json --output-format JSON
+
+      - name: Upload dependency SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: support-api-sbom-${{ github.sha }}
+          path: support-api/sbom.json
+          if-no-files-found: error
+          retention-days: 30
