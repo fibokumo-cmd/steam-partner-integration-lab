@@ -169,8 +169,11 @@ async function insertCaseAndAudit(item, actor) {
     throw error;
   } finally { client.release(); }
 }
-async function updateCaseAndAudit(item, actor) {
+async function updateCaseAndAudit(item, actor, expectedUpdatedAt) {
   if (!pool) {
+    const current = cases.find(existing => existing.id === item.id);
+    if (!current) return null;
+    if (current.updatedAt !== expectedUpdatedAt) return { conflict: true };
     const saved = await updateCase(item);
     if (saved) await recordAudit(actor, "case.updated", saved.id);
     return saved;
@@ -178,8 +181,15 @@ async function updateCaseAndAudit(item, actor) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const result = await client.query("UPDATE support_cases SET payload = $2::jsonb, updated_at = $3 WHERE id = $1 RETURNING payload", [item.id, JSON.stringify(item), item.updatedAt]);
-    if (!result.rowCount) { await client.query("ROLLBACK"); return null; }
+    const result = await client.query(
+      "UPDATE support_cases SET payload = $2::jsonb, updated_at = $3 WHERE id = $1 AND payload->>'updatedAt' = $4 RETURNING payload",
+      [item.id, JSON.stringify(item), item.updatedAt, expectedUpdatedAt]
+    );
+    if (!result.rowCount) {
+      const exists = await client.query("SELECT 1 FROM support_cases WHERE id = $1", [item.id]);
+      await client.query("ROLLBACK");
+      return exists.rowCount ? { conflict: true } : null;
+    }
     await client.query("INSERT INTO audit_events (actor, action, case_id, occurred_at) VALUES ($1, $2, $3, NOW())", [actor, "case.updated", item.id]);
     await client.query("COMMIT");
     return result.rows[0].payload;
@@ -345,7 +355,7 @@ function triage(c) {
 }
 async function route(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type" }); return res.end(); }
+  if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type,if-match" }); return res.end(); }
   if (req.method === "GET" && url.pathname === "/health") try {
     if (pool) await pool.query("SELECT 1");
     return send(res, 200, { status: "ok", service: "partner-support-api", storage: pool ? "postgresql" : "local-json" });
@@ -406,8 +416,11 @@ async function handle(req, res, url) {
     if (!["admin", "agent"].includes(auth.role)) return send(res, 403, { error: "Agent or admin role required." });
     const prior = await findCase(match[1]);
     if (!prior) return send(res, 404, { error: "Case not found." });
+    const expectedUpdatedAt = req.headers["if-match"]?.replace(/^W\//, "").replace(/^"|"$/g, "");
+    if (!expectedUpdatedAt) return send(res, 428, { error: "If-Match with the case updatedAt value is required." });
     const updated = { ...prior, ...safeCase(await body(req), prior), updatedAt: new Date().toISOString() };
-    const saved = await updateCaseAndAudit(updated, auth.email);
+    const saved = await updateCaseAndAudit(updated, auth.email, expectedUpdatedAt);
+    if (saved?.conflict) return send(res, 409, { error: "This case was changed by another request. Refresh it and retry your edit." });
     if (!saved) return send(res, 404, { error: "Case not found." });
     return send(res, 200, { case: { ...saved, status: triage(saved) } });
   }
