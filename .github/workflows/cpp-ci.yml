@@ -44,7 +44,7 @@ jobs:
         run: node --check dashboard/app.js
 
       - name: Install support API dependencies
-        run: npm install --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
         working-directory: support-api
 
       - name: Check support API syntax
@@ -92,7 +92,7 @@ jobs:
         with:
           node-version: 22
       - name: Install API dependencies
-        run: npm install --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
         working-directory: support-api
       - name: Test PostgreSQL-backed API
         run: node --test test/server.test.mjs
@@ -110,3 +110,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Compose configuration
         run: docker compose config --quiet
+      - name: Build API container from committed lockfile
+        run: docker compose build api
