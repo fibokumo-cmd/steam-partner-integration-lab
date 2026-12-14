@@ -80,32 +80,74 @@ async function loadCases() {
     throw error;
   }
 }
-let cases = await loadCases();
+let cases = pool ? [] : await loadCases();
 let writeQueue = Promise.resolve();
-function persist() {
-  writeQueue = writeQueue.then(async () => {
-    if (!pool) {
-      await writeFile(DATA_FILE, JSON.stringify(cases, null, 2), { mode: 0o600 });
-      return;
-    }
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      for (const item of cases) {
-        await client.query(
-          "INSERT INTO support_cases (id, payload, created_at, updated_at) VALUES ($1, $2::jsonb, $3, $4) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at",
-          [item.id, JSON.stringify(item), item.createdAt, item.updatedAt]
-        );
-      }
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  });
+
+function persistLocal() {
+  writeQueue = writeQueue.then(() =>
+    writeFile(DATA_FILE, JSON.stringify(cases, null, 2), { mode: 0o600 })
+  );
   return writeQueue;
+}
+
+async function listCases() {
+  if (!pool) return cases;
+  const result = await pool.query(
+    "SELECT payload FROM support_cases ORDER BY created_at DESC"
+  );
+  return result.rows.map(row => row.payload);
+}
+
+async function findCase(id) {
+  if (!pool) return cases.find(item => item.id === id) || null;
+  const result = await pool.query(
+    "SELECT payload FROM support_cases WHERE id = $1",
+    [id]
+  );
+  return result.rows[0]?.payload || null;
+}
+
+async function insertCase(item) {
+  if (!pool) {
+    cases.unshift(item);
+    await persistLocal();
+    return item;
+  }
+  await pool.query(
+    "INSERT INTO support_cases (id, payload, created_at, updated_at) VALUES ($1, $2::jsonb, $3, $4)",
+    [item.id, JSON.stringify(item), item.createdAt, item.updatedAt]
+  );
+  return item;
+}
+
+async function updateCase(item) {
+  if (!pool) {
+    const index = cases.findIndex(existing => existing.id === item.id);
+    if (index < 0) return null;
+    cases[index] = item;
+    await persistLocal();
+    return item;
+  }
+  const result = await pool.query(
+    "UPDATE support_cases SET payload = $2::jsonb, updated_at = $3 WHERE id = $1 RETURNING payload",
+    [item.id, JSON.stringify(item), item.updatedAt]
+  );
+  return result.rows[0]?.payload || null;
+}
+
+async function deleteCase(id) {
+  if (!pool) {
+    const index = cases.findIndex(item => item.id === id);
+    if (index < 0) return null;
+    const [removed] = cases.splice(index, 1);
+    await persistLocal();
+    return removed;
+  }
+  const result = await pool.query(
+    "DELETE FROM support_cases WHERE id = $1 RETURNING payload",
+    [id]
+  );
+  return result.rows[0]?.payload || null;
 }
 const audit = [];
 async function recordAudit(actor, action, caseId) {
@@ -227,32 +269,33 @@ async function handle(req, res, url) {
     return send(res, 200, { entries });
   }
   if (url.pathname === "/api/cases" && req.method === "GET") {
-    return send(res, 200, { cases: cases.map(c => ({ ...c, status: triage(c) })) });
+    const currentCases = await listCases();
+    return send(res, 200, { cases: currentCases.map(c => ({ ...c, status: triage(c) })) });
   }
   if (url.pathname === "/api/cases" && req.method === "POST") {
     if (!["admin", "agent"].includes(auth.role)) return send(res, 403, { error: "Agent or admin role required." });
     const input = await body(req);
     const now = new Date().toISOString();
     const c = { ...safeCase(input), id: randomUUID(), createdAt: now, updatedAt: now, createdBy: auth.email };
-    cases.unshift(c); await persist(); await recordAudit(auth.email, "case.created", c.id);
+    await insertCase(c); await recordAudit(auth.email, "case.created", c.id);
     return send(res, 201, { case: { ...c, status: triage(c) } });
   }
   const match = url.pathname.match(/^\/api\/cases\/([0-9a-f-]{36})$/i);
   if (match && req.method === "PUT") {
     if (!["admin", "agent"].includes(auth.role)) return send(res, 403, { error: "Agent or admin role required." });
-    const index = cases.findIndex(c => c.id === match[1]);
-    if (index < 0) return send(res, 404, { error: "Case not found." });
-    const updated = { ...cases[index], ...safeCase(await body(req), cases[index]), updatedAt: new Date().toISOString() };
-    cases[index] = updated; await persist(); await recordAudit(auth.email, "case.updated", updated.id);
-    return send(res, 200, { case: { ...updated, status: triage(updated) } });
+    const prior = await findCase(match[1]);
+    if (!prior) return send(res, 404, { error: "Case not found." });
+    const updated = { ...prior, ...safeCase(await body(req), prior), updatedAt: new Date().toISOString() };
+    const saved = await updateCase(updated);
+    if (!saved) return send(res, 404, { error: "Case not found." });
+    await recordAudit(auth.email, "case.updated", saved.id);
+    return send(res, 200, { case: { ...saved, status: triage(saved) } });
   }
   if (match && req.method === "DELETE") {
     if (auth.role !== "admin") return send(res, 403, { error: "Admin role required." });
-    const index = cases.findIndex(c => c.id === match[1]);
-    if (index < 0) return send(res, 404, { error: "Case not found." });
-    const [removed] = cases.splice(index, 1);
-    if (pool) await pool.query("DELETE FROM support_cases WHERE id = $1", [removed.id]);
-    await persist(); await recordAudit(auth.email, "case.deleted", removed.id);
+    const removed = await deleteCase(match[1]);
+    if (!removed) return send(res, 404, { error: "Case not found." });
+    await recordAudit(auth.email, "case.deleted", removed.id);
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { error: "Route not found." });
