@@ -97,6 +97,7 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(created.status, 201);
   assert.equal(created.body.case.status, "Ready to escalate");
   const caseId = created.body.case.id;
+  let currentUpdatedAt = created.body.case.updatedAt;
 
   const secretSubmission = await api("/api/cases", {
     token: adminToken,
@@ -125,10 +126,12 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
     await waitForInstance(child2, base2);
     const secondUpdate = await fetch(base2 + "/api/cases/" + caseId, {
       method: "PUT",
-      headers: { "content-type": "application/json", authorization: "Bearer " + adminToken },
+      headers: { "content-type": "application/json", authorization: "Bearer " + adminToken, "if-match": '"' + currentUpdatedAt + '"' },
       body: JSON.stringify({ summary: "Updated by second API instance" })
     });
     assert.equal(secondUpdate.status, 200);
+    const secondUpdateBody = await secondUpdate.json();
+    currentUpdatedAt = secondUpdateBody.case.updatedAt;
     const firstInstanceRead = await api("/api/cases", { token: viewerToken });
     assert.equal(firstInstanceRead.body.cases.find(item => item.id === caseId).summary, "Updated by second API instance",
       "one API instance observes writes made by another instance");
@@ -144,7 +147,7 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
 
   const updated = await api("/api/cases/" + caseId, {
     token: adminToken, method: "PUT",
-    headers: { "if-match": '"' + created.body.case.updatedAt + '"' },
+    headers: { "if-match": '"' + currentUpdatedAt + '"' },
     body: JSON.stringify({ ...payload, resolved: true })
   });
   assert.equal(updated.status, 200);
