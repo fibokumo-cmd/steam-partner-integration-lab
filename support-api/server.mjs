@@ -184,16 +184,74 @@ async function body(req) {
 function tokenHash(token) {
   return createHash("sha256").update(token).digest("hex");
 }
-function authenticate(req) {
+async function createSession(token, email, role) {
+  const key = tokenHash(token);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  if (pool) {
+    await pool.query(
+      "INSERT INTO support_sessions (token_hash, email, role, expires_at) VALUES ($1, $2, $3, $4)",
+      [key, email, role, expiresAt]
+    );
+  } else {
+    sessions.set(key, { email, role, expiresAt: expiresAt.getTime() });
+  }
+}
+
+async function authenticate(req) {
   const header = req.headers.authorization || "";
   if (!header.startsWith("Bearer ")) return null;
-  const token = header.slice(7);
-  const key = tokenHash(token);
+  const key = tokenHash(header.slice(7));
+  if (pool) {
+    const result = await pool.query(
+      "UPDATE support_sessions SET expires_at = $2 WHERE token_hash = $1 AND expires_at > NOW() RETURNING email, role",
+      [key, new Date(Date.now() + SESSION_TTL_MS)]
+    );
+    if (!result.rowCount) return null;
+    return { email: result.rows[0].email, role: result.rows[0].role };
+  }
   const session = sessions.get(key);
   if (!session) return null;
   if (session.expiresAt <= Date.now()) { sessions.delete(key); return null; }
   session.expiresAt = Date.now() + SESSION_TTL_MS;
   return session;
+}
+
+async function revokeSession(token) {
+  const key = tokenHash(token);
+  if (pool) await pool.query("DELETE FROM support_sessions WHERE token_hash = $1", [key]);
+  else sessions.delete(key);
+}
+
+async function checkLoginLimit(ip) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  if (!pool) {
+    const attempt = loginAttempts.get(ip) || { count: 0, resetAt: now + windowMs };
+    if (attempt.resetAt <= now) {
+      attempt.count = 0;
+      attempt.resetAt = now + windowMs;
+    }
+    if (attempt.count >= 8) return false;
+    attempt.count++;
+    loginAttempts.set(ip, attempt);
+    return true;
+  }
+  const result = await pool.query(
+    `INSERT INTO login_rate_limits (ip_address, attempt_count, reset_at)
+     VALUES ($1, 1, NOW() + INTERVAL '10 minutes')
+     ON CONFLICT (ip_address) DO UPDATE SET
+       attempt_count = CASE WHEN login_rate_limits.reset_at <= NOW() THEN 1 ELSE login_rate_limits.attempt_count + 1 END,
+       reset_at = CASE WHEN login_rate_limits.reset_at <= NOW() THEN NOW() + INTERVAL '10 minutes' ELSE login_rate_limits.reset_at END,
+       updated_at = NOW()
+     RETURNING attempt_count`,
+    [ip]
+  );
+  return result.rows[0].attempt_count <= 8;
+}
+
+async function clearLoginLimit(ip) {
+  if (pool) await pool.query("DELETE FROM login_rate_limits WHERE ip_address = $1", [ip]);
+  else loginAttempts.delete(ip);
 }
 function safeCase(input, prior = {}) {
   const allowed = ["summary", "appId", "impact", "repro", "expected", "actual", "observed", "changes", "notes", "reproRecorded", "expectedRecorded", "timestampRecorded", "logsRedacted", "resolved"];
@@ -232,9 +290,7 @@ async function route(req, res) {
 async function handle(req, res, url) {
   if (url.pathname === "/api/login" && req.method === "POST") {
     const ip = req.socket.remoteAddress || "unknown";
-    const attempt = loginAttempts.get(ip) || { count: 0, resetAt: Date.now() + 10 * 60 * 1000 };
-    if (attempt.resetAt < Date.now()) { attempt.count = 0; attempt.resetAt = Date.now() + 10 * 60 * 1000; }
-    if (attempt.count >= 8) return send(res, 429, { error: "Too many login attempts. Try again later." });
+    if (!await checkLoginLimit(ip)) return send(res, 429, { error: "Too many login attempts. Try again later." });
     const input = await body(req);
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
     const password = typeof input.password === "string" ? input.password : "";
@@ -244,24 +300,21 @@ async function handle(req, res, url) {
       const candidate = await scrypt(password, record.salt, 64);
       valid = timingSafeEqual(candidate, record.hash);
     }
-    if (!valid) {
-      attempt.count++; loginAttempts.set(ip, attempt);
-      return send(res, 401, { error: "Invalid email or password." });
-    }
-    loginAttempts.delete(ip);
+    if (!valid) return send(res, 401, { error: "Invalid email or password." });
+    await clearLoginLimit(ip);
     const token = randomBytes(32).toString("base64url");
-    sessions.set(tokenHash(token), { email, role: record.role, expiresAt: Date.now() + SESSION_TTL_MS });
+    await createSession(token, email, record.role);
     await recordAudit(email, "login", null);
     return send(res, 200, { token, expiresInSeconds: SESSION_TTL_MS / 1000, user: { email, role: record.role } });
   }
   if (url.pathname === "/api/logout" && req.method === "POST") {
-    const auth = authenticate(req);
+    const auth = await authenticate(req);
     if (!auth) return send(res, 401, { error: "Authentication required." });
-    const key = tokenHash(req.headers.authorization.slice(7));
-    sessions.delete(key); await recordAudit(auth.email, "logout", null);
+    await revokeSession(req.headers.authorization.slice(7));
+    await recordAudit(auth.email, "logout", null);
     return send(res, 200, { ok: true });
   }
-  const auth = authenticate(req);
+  const auth = await authenticate(req);
   if (!auth) return send(res, 401, { error: "Authentication required." });
   if (url.pathname === "/api/me" && req.method === "GET") return send(res, 200, { email: auth.email, role: auth.role });
   if (url.pathname === "/api/audit" && req.method === "GET") {
