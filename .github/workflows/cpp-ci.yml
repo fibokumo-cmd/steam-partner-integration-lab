@@ -97,3 +97,16 @@ jobs:
       - name: Test PostgreSQL-backed API
         run: node --test test/server.test.mjs
         working-directory: support-api
+
+
+  compose-config:
+    name: Validate deployment Compose configuration
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-url-safe-test-password
+      SUPPORT_ADMIN_EMAIL: admin@example.test
+      SUPPORT_ADMIN_PASSWORD: ci-test-password-long-123
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
