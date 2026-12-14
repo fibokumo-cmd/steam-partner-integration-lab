@@ -80,6 +80,7 @@ async function loadCases() {
     throw error;
   }
 }
+if (pool) await runMigrations();
 let cases = pool ? [] : await loadCases();
 let writeQueue = Promise.resolve();
 
