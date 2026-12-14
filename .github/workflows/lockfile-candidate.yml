@@ -1,0 +1,44 @@
+name: Generate reviewed npm lockfile candidate
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "support-api/package.json"
+      - ".github/workflows/lockfile-candidate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile-candidate:
+    name: Resolve and validate production dependency lockfile
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: support-api
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: support-api/package.json
+
+      - name: Generate lockfile candidate
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Validate clean production install
+        run: npm ci --omit=dev --ignore-scripts
+
+      - name: Upload lockfile candidate
+        if: always() && hashFiles('support-api/package-lock.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: support-api-package-lock-candidate
+          path: support-api/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
