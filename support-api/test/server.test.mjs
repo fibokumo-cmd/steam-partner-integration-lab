@@ -143,10 +143,23 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(denied.status, 403);
 
   const updated = await api("/api/cases/" + caseId, {
-    token: adminToken, method: "PUT", body: JSON.stringify({ ...payload, resolved: true })
+    token: adminToken, method: "PUT",
+    headers: { "if-match": '"' + created.body.case.updatedAt + '"' },
+    body: JSON.stringify({ ...payload, resolved: true })
   });
   assert.equal(updated.status, 200);
   assert.equal(updated.body.case.status, "Resolved");
+
+  const staleUpdate = await api("/api/cases/" + caseId, {
+    token: adminToken, method: "PUT",
+    headers: { "if-match": '"' + created.body.case.updatedAt + '"' },
+    body: JSON.stringify({ ...payload, summary: "Stale overwrite attempt" })
+  });
+  assert.equal(staleUpdate.status, 409, "stale case version is rejected");
+  const missingVersion = await api("/api/cases/" + caseId, {
+    token: adminToken, method: "PUT", body: JSON.stringify(payload)
+  });
+  assert.equal(missingVersion.status, 428, "updates require a version precondition");
 
   const audit = await api("/api/audit", { token: adminToken });
   assert.equal(audit.status, 200);
