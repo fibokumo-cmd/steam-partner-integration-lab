@@ -17,6 +17,7 @@ const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_BODY = 32 * 1024;
 const sessions = new Map();
 const loginAttempts = new Map();
+const disabledEmails = new Set((process.env.SUPPORT_DISABLED_EMAILS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean));
 
 const users = [
   ["SUPPORT_ADMIN_EMAIL", "SUPPORT_ADMIN_PASSWORD", "admin"],
@@ -25,9 +26,12 @@ const users = [
 ].flatMap(([emailKey, passwordKey, role]) => {
   const email = process.env[emailKey]?.trim().toLowerCase();
   const password = process.env[passwordKey];
-  return email && password ? [{ email, password, role }] : [];
+  return email && password && !disabledEmails.has(email) ? [{ email, password, role }] : [];
 });
 
+if (new Set(users.map(user => user.email)).size !== users.length) {
+  throw new Error("Each configured support role must use a unique email address.");
+}
 if (!users.some(user => user.role === "admin")) {
   throw new Error("Configure SUPPORT_ADMIN_EMAIL and SUPPORT_ADMIN_PASSWORD before starting.");
 }
@@ -274,10 +278,17 @@ async function authenticate(req) {
       [key, new Date(Date.now() + SESSION_TTL_MS)]
     );
     if (!result.rowCount) return null;
+    const account = passwordHashes.get(result.rows[0].email);
+    if (!account || account.role !== result.rows[0].role) {
+      await pool.query("DELETE FROM support_sessions WHERE token_hash = $1", [key]);
+      return null;
+    }
     return { email: result.rows[0].email, role: result.rows[0].role };
   }
   const session = sessions.get(key);
   if (!session) return null;
+  const account = passwordHashes.get(session.email);
+  if (!account || account.role !== session.role) { sessions.delete(key); return null; }
   if (session.expiresAt <= Date.now()) { sessions.delete(key); return null; }
   session.expiresAt = Date.now() + SESSION_TTL_MS;
   return session;
