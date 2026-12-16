@@ -1,35 +1,36 @@
 # Partner Support API
 
-A dependency-free Node.js reference backend for the Partner Support Desk prototype.
+A Node.js reference backend for the Partner Support Desk portfolio prototype. It uses PostgreSQL when `DATABASE_URL` is configured and retains a local JSON fallback for single-process development.
 
 ## Requirements
 
 - Node.js 22 or later.
-- Environment variables for at least one administrator account.
+- PostgreSQL for multi-instance persistence and shared authentication state.
+- Environment variables for at least one enabled administrator account.
 
-## Configure and run
+## Configure and run locally
 
-Copy \`.env.example\` values into your shell or hosting environment. Never commit real credentials.
-
-Example (PowerShell):
-
-\`\`\`powershell
-$env:SUPPORT_ADMIN_EMAIL="admin@example.test"
-$env:SUPPORT_ADMIN_PASSWORD="replace-with-a-long-random-secret"
-node server.mjs
-\`\`\`
+Copy the values from `.env.example` into your shell or hosting environment. Never commit real credentials.
 
 Example (bash):
 
-\`\`\`bash
+```bash
 export SUPPORT_ADMIN_EMAIL="admin@example.test"
 export SUPPORT_ADMIN_PASSWORD="replace-with-a-long-random-secret"
 node server.mjs
-\`\`\`
+```
 
-Optional agent and viewer accounts use \`SUPPORT_AGENT_EMAIL\` / \`SUPPORT_AGENT_PASSWORD\` and \`SUPPORT_VIEWER_EMAIL\` / \`SUPPORT_VIEWER_PASSWORD\`. Passwords must be at least 14 characters. No public registration endpoint exists.
+Optional agent and viewer accounts use `SUPPORT_AGENT_EMAIL` / `SUPPORT_AGENT_PASSWORD` and `SUPPORT_VIEWER_EMAIL` / `SUPPORT_VIEWER_PASSWORD`. Passwords must meet the API's minimum length requirement. There is no public registration endpoint.
 
-The server binds to loopback by default. Set \`HOST\`, \`PORT\`, and \`DATA_DIR\` only when you understand the deployment implications.
+The server binds to loopback by default. Set `HOST`, `PORT`, `DATA_DIR`, and `DATABASE_URL` only with an understanding of the deployment implications. For PostgreSQL-backed operation, apply the numbered migrations before serving requests; the API performs its configured startup migration step.
+
+Install the exact dependency tree with:
+
+```bash
+npm ci
+npm test
+npm start
+```
 
 ## Role matrix
 
@@ -39,41 +40,51 @@ The server binds to loopback by default. Set \`HOST\`, \`PORT\`, and \`DATA_DIR\
 | Create cases | No | Yes | Yes |
 | Update cases | No | Yes | Yes |
 | Delete cases | No | No | Yes |
-| Read in-memory audit events | No | No | Yes |
+| Read audit events | No | No | Yes |
+
+Roles are assigned through dedicated environment-variable slots. Duplicate configured email addresses cause startup failure. Accounts can be disabled with the comma-separated `SUPPORT_DISABLED_EMAILS` setting.
 
 ## API
 
-- \`GET /health\` — health check.
-- \`POST /api/login\` — JSON \`{ "email": "...", "password": "..." }\`; returns a short-lived bearer token.
-- \`POST /api/logout\` — revoke current in-memory session.
-- \`GET /api/me\` — current account and role.
-- \`GET /api/cases\` — list cases and derived triage state.
-- \`POST /api/cases\` — create case (agent/admin).
-- \`PUT /api/cases/:uuid\` — update case (agent/admin).
-- \`DELETE /api/cases/:uuid\` — delete case (admin).
-- \`GET /api/audit\` — in-memory audit events (admin).
+- `GET /health` — health and storage-mode check.
+- `POST /api/login` — accepts JSON `{ "email": "...", "password": "..." }` and returns a bearer token.
+- `POST /api/logout` — revoke the current session.
+- `GET /api/me` — current account and role.
+- `GET /api/cases` — list cases and derived triage state.
+- `POST /api/cases` — create a case (agent/admin).
+- `PUT /api/cases/:uuid` — update a case (agent/admin); requires the current version in `If-Match`.
+- `DELETE /api/cases/:uuid` — delete a case (admin).
+- `GET /api/audit` — read audit events (admin).
 
-Send the returned token as \`Authorization: Bearer <token>\`. Tokens are held only in server memory as SHA-256 hashes and expire after 30 minutes of inactivity. Restarting the process revokes all sessions.
+Send the returned token as `Authorization: Bearer <token>`. The browser dashboard keeps the token in memory only. Reloading the page clears the browser session.
 
-## Security design in this prototype
+Case updates use optimistic concurrency: a stale `If-Match` version receives HTTP `409 Conflict`; a missing precondition receives HTTP `428 Precondition Required`.
 
-- Passwords are processed with Node's scrypt KDF and per-process random salts.
-- Authentication tokens are high-entropy random values; only their hashes are kept in the session map.
-- Login attempts are rate-limited per source IP in process memory.
-- API request bodies are size-limited; case fields are allow-listed and validated server-side.
-- Authorization is enforced at each write and audit route.
-- JSON responses set no-store and basic security headers.
-- Data files are created with owner-only permissions where supported.
+## Persistence and authentication
 
-## Important limitations — not production-ready
+With PostgreSQL configured:
 
-This is an educational reference implementation, not a hardened production service.
+- PostgreSQL is the source of truth for case reads and writes.
+- Case mutations and their audit events are committed in the same transaction.
+- Opaque session-token hashes are stored in `support_sessions`; raw tokens are not persisted.
+- Session expiry is refreshed on authenticated requests, and logout revokes the stored session.
+- Login-attempt counters are updated atomically in `login_rate_limits` and shared across API instances.
 
-- Case data is stored in a local JSON file, not a transactional database. When PostgreSQL is configured, audit events are written to `audit_events` and survive process restarts. Login throttling and sessions remain in memory and reset on restart.
-- There is no TLS termination, persistent identity provider, MFA, account recovery, organization/tenant isolation, secret manager, backup/restore, retention policy, or formal security review.
-- The dashboard now calls this API for login, case listing, creation, updates, resolution, deletion and JSON export. The API URL is configurable in the sign-in form. For a separately hosted dashboard, set `ALLOWED_ORIGIN` to its exact origin and configure HTTPS at the deployment edge.
-- The browser keeps the bearer token in memory only; reloading the page signs the user out. The API stores case data in a local JSON file, so this is still a single-process demonstration.
-- Do not expose this service to the public internet or enter real partner information, personal data, credentials, access tokens, or unredacted logs.
-- The PostgreSQL audit table is append-only through the application API, but database owners can still modify it. Case writes are upserted by ID; this prototype does not yet implement tenant isolation, concurrent multi-instance coordination, migration rollback, automated backups, restore drills, or external tamper-evident audit export. Before production, add these controls, a managed identity provider, HTTPS, secure secret management, monitoring, and independent security testing.
+Without PostgreSQL, the local JSON fallback and in-memory authentication/audit/rate-limit state are for a single-process demonstration only. They are not suitable for multiple instances or durable session state.
 
-No Steamworks SDK, Valve API, Steam authentication, or real partner account integration is included.
+## Security controls and limitations
+
+The prototype includes password hashing, role checks, request validation, request-size limits, basic security headers, login throttling, disabled-account checks, transactional PostgreSQL audit writes, heuristic credential-pattern rejection in case text, and optimistic concurrency protection.
+
+These controls do not make the service production-ready. Important gaps include:
+
+- No managed identity provider, MFA, account recovery, or full user lifecycle.
+- No tenant-scoped authorization or organization isolation.
+- No independent security review or penetration test.
+- No automated backup/restore process or verified restore drill.
+- No formal audit retention policy or externally tamper-evident audit export.
+- Credential screening is heuristic and can miss unfamiliar formats or flag benign text.
+- Proxy IP trust must be configured and tested before relying on IP-based throttling behind an ingress.
+- The API does not include Steamworks SDK integration, Valve API access, Steam authentication, or real partner-account connectivity.
+
+For container and staging guidance, including Compose boundaries and acceptance checks, see [DEPLOYMENT.md](DEPLOYMENT.md). Never submit real partner data, personal information, credentials, access tokens, confidential Valve material, or unredacted logs.
