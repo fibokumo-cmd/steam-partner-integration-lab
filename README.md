@@ -89,6 +89,8 @@ The API powers the browser dashboard as an educational reference. It is not conn
 When `DATABASE_URL` is configured, PostgreSQL is the source of truth for case data, audit events, sessions, and login-attempt counters. Numbered SQL migrations create the schema. Case mutations and corresponding audit events are committed transactionally. A non-root Node.js container and a root-level Docker Compose stack are included.
 
 - [Container deployment and staging acceptance guide](support-api/DEPLOYMENT.md)
+- [Render staging Blueprint](render.yaml)
+- [Vercel static-site headers](dashboard/vercel.json)
 - [Canonical Docker Compose stack](compose.yaml)
 - [API package manifest and committed lockfile](support-api/package.json)
 
