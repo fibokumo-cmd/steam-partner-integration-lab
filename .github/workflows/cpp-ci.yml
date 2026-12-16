@@ -112,3 +112,7 @@ jobs:
         run: docker compose config --quiet
       - name: Build API container from committed lockfile
         run: docker compose build api
+      - name: Validate Render Blueprint YAML syntax
+        run: ruby -e 'require "yaml"; YAML.load_file("render.yaml")'
+      - name: Validate Vercel configuration JSON
+        run: node -e 'JSON.parse(require("node:fs").readFileSync("dashboard/vercel.json", "utf8"))'
