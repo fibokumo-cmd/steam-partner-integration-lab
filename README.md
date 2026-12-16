@@ -72,31 +72,31 @@ An API-connected browser dashboard provides login, role-aware case actions, queu
 - [Open dashboard source](dashboard/index.html)
 - [Dashboard documentation](docs/partner-support-dashboard.md)
 
-The dashboard calls the reference Node.js API. Its bearer token stays in memory. The API can use PostgreSQL or local JSON fallback storage. The browser does not call the C++ library.
+The dashboard calls the reference Node.js API. Its bearer token stays in browser memory and is cleared on sign-out or page reload. The API can use PostgreSQL or a local JSON fallback for a single-process demo. The browser does not call the C++ library.
 
 ## Partner Support API
 
-The `support-api/` directory contains a Node.js reference backend with environment-configured admin/agent/viewer accounts, password hashing, short-lived bearer sessions, server-side case validation, role checks, and an audit-event endpoint.
+The `support-api/` directory contains a Node.js reference backend with environment-configured admin/agent/viewer accounts, password hashing, bearer sessions, server-side case validation, role checks, audit events, login throttling, and optimistic concurrency checks.
 
 - [API source](support-api/server.mjs)
 - [Setup, endpoints, role matrix and security limitations](support-api/README.md)
 - [Environment template](support-api/.env.example)
 
-The API powers the browser dashboard as a local educational reference. It is not production-ready and is not connected to Steam or Valve services.
+The API powers the browser dashboard as an educational reference. It is not connected to Steam or Valve services and is not production-ready.
 
 ## Persistent support API and container deployment
 
-The support API uses PostgreSQL when `DATABASE_URL` is configured and retains local JSON fallback for lightweight development. Numbered SQL migrations create the case and audit tables; audit events persist across API restarts when PostgreSQL is active. A non-root Node.js container and Docker Compose configuration are included.
+When `DATABASE_URL` is configured, PostgreSQL is the source of truth for case data, audit events, sessions, and login-attempt counters. Numbered SQL migrations create the schema. Case mutations and corresponding audit events are committed transactionally. A non-root Node.js container and a root-level Docker Compose stack are included.
 
-- [Container deployment guide](support-api/DEPLOYMENT.md)
-- [Docker Compose stack](support-api/docker-compose.yml)
-- [API package manifest](support-api/package.json)
+- [Container deployment and staging acceptance guide](support-api/DEPLOYMENT.md)
+- [Canonical Docker Compose stack](compose.yaml)
+- [API package manifest and committed lockfile](support-api/package.json)
 
-The Compose API port binds to loopback by default. This remains a portfolio prototype: sessions and login throttling are in memory, and it lacks tenant isolation, automated backups, restore drills, and independent security review. Do not use real partner data or expose it publicly.
+The Compose API port binds to host loopback only, and PostgreSQL has no published host port. This is a local/staging foundation, not a public production deployment. The API still lacks tenant isolation, a managed identity lifecycle, automated backup/restore operations, and independent security review. Do not use real partner data or expose it publicly.
 
-## Continuous integration
+## Continuous integration and dependency security
 
-The C++ diagnostics workflow builds and runs tests on Ubuntu and Windows. The GDExtension workflow builds the native library and runs a Godot 4.3 headless runtime smoke test on Linux.
+GitHub Actions builds and tests the C++ projects on Ubuntu and Windows, validates the dashboard and support API, runs PostgreSQL persistence integration tests, validates the Compose configuration, and builds the API container. A separate dependency workflow runs a production dependency audit and publishes a CycloneDX SBOM artifact.
 
 ## Scope and limitations
 
