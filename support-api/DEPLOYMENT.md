@@ -1,5 +1,40 @@
 # Deployment and persistent storage
 
+## Deployment architecture
+
+The controlled staging target is:
+
+- **Dashboard:** Vercel static deployment from the `dashboard/` directory.
+- **API:** Render Docker web service, built from `support-api/Dockerfile`.
+- **Database:** Render-managed PostgreSQL, private to the Render service network.
+- **Source and CI:** GitHub; Render is configured to deploy after checks pass.
+
+The repository includes [`render.yaml`](../render.yaml) as an optional Render Blueprint and [`dashboard/vercel.json`](../dashboard/vercel.json) for static-site response headers. These files prepare the configuration; they do not create services or deploy the project.
+
+Before applying a Blueprint, review the current resource plans and estimated charges in Render. The database and web service may incur charges depending on the plans selected. Do not approve paid resources without reviewing the cost first. The Blueprint selects Frankfurt for the API and database; Render documents that a service's region cannot be changed after creation.
+
+## Render staging setup
+
+1. Connect the GitHub repository to Render and select the repository-root `render.yaml` Blueprint.
+2. Review the proposed PostgreSQL and web-service plans and pricing before applying it.
+3. When prompted, set `SUPPORT_ADMIN_EMAIL` and a unique, long random `SUPPORT_ADMIN_PASSWORD`.
+4. Apply the Blueprint. The database is configured with an empty external IP allow-list, so it is intended for private service-to-database connectivity.
+5. After Render assigns the API hostname, copy its HTTPS origin for the dashboard's API URL.
+6. Do not add real accounts, partner information, personal data, credentials, or confidential material.
+
+The API binds to `0.0.0.0` and uses the platform-provided `PORT`. Render checks `GET /health`; confirm the response reports `storage: postgresql` before proceeding.
+
+## Vercel dashboard setup
+
+1. Import the same GitHub repository into Vercel.
+2. Set the project Root Directory to `dashboard`.
+3. Use the **Other** framework preset. No build command or install command is required; the dashboard is static HTML, CSS and JavaScript.
+4. Deploy the project and copy its HTTPS origin (for example, the assigned Vercel domain).
+5. In Render, set `ALLOWED_ORIGIN` to that exact origin, with no trailing slash, then redeploy the API.
+6. Open the dashboard and enter the Render API HTTPS origin in the **API base URL** field on the sign-in screen.
+
+The browser sends authenticated API requests from the Vercel origin. The API's exact-origin CORS setting allows that browser origin; CORS is not authentication and does not prevent non-browser clients from reaching the public API. Keep authentication enabled and use synthetic demo data only.
+
 ## Local container deployment
 
 Requirements: Docker Engine and Docker Compose plugin.
@@ -10,7 +45,6 @@ Set secrets in your shell (do not put real credentials in source control):
 export POSTGRES_PASSWORD='use-a-long-random-url-safe-database-secret'
 export SUPPORT_ADMIN_EMAIL='admin@example.test'
 export SUPPORT_ADMIN_PASSWORD='use-a-different-long-random-secret'
-# Keep POSTGRES_PASSWORD URL-safe because Compose embeds it in DATABASE_URL.
 docker compose up --build
 ```
 
@@ -20,13 +54,9 @@ The API is bound to `127.0.0.1:8787`; it is not published to the public network 
 curl http://127.0.0.1:8787/health
 ```
 
-Expected storage field: `postgresql`. The first successful start creates the `support_cases` table automatically. PostgreSQL data is stored in the named Docker volume `support_pg_data`.
+Expected storage field: `postgresql`. PostgreSQL data is stored in the named Docker volume `support_pg_data`.
 
 Stop services with `docker compose down`. This preserves the named volume. To remove all local demo data intentionally, use `docker compose down --volumes`.
-
-## Connecting a separately hosted dashboard
-
-The browser dashboard needs an API URL reachable from the browser. Do not set it to the container-only hostname. Configure the exact dashboard origin in `ALLOWED_ORIGIN`, serve both components over HTTPS, and configure the dashboard API URL to the public API origin. Do not expose the API directly without a TLS-terminating reverse proxy, rate limiting, monitoring and a security review.
 
 ## Persistence implementation
 
@@ -38,7 +68,6 @@ This is still a portfolio prototype, not production-ready. With PostgreSQL confi
 
 Before any real deployment: use a managed identity provider, TLS, least-privilege database credentials, durable append-only audit events, tenant-scoped authorization, migrations, backups, restore drills, structured monitoring, dependency scanning, security headers/CSP, and independent penetration testing. Do not use actual partner data or secrets in this project.
 
-
 ## Authentication state
 
 With PostgreSQL configured, opaque bearer-session token hashes are stored in `support_sessions`; raw tokens are never persisted. Session expiry is refreshed on authenticated requests and logout revokes the database record. This allows a session issued by one API instance to be used by another instance and to survive an API process restart.
@@ -49,20 +78,17 @@ Configured user identities and password hashes are still loaded from environment
 
 When deployed behind a reverse proxy, verify how client IP addresses are supplied before relying on IP-based throttling. The API intentionally does not trust arbitrary forwarded-IP headers. A deployment-specific trusted-proxy policy must be designed and tested before production exposure.
 
-
 ## Audit integrity and sensitive-data controls
 
-PostgreSQL-backed case creation, updates and deletion now write the corresponding audit event in the same database transaction. If either the case mutation or audit insert fails, the transaction rolls back, preventing an unaudited case change from being committed. The local JSON demonstration mode still uses best-effort in-memory audit history and is not suitable for multi-instance or production use.
+PostgreSQL-backed case creation, updates and deletion write the corresponding audit event in the same database transaction. If either the case mutation or audit insert fails, the transaction rolls back, preventing an unaudited case change from being committed. The local JSON demonstration mode still uses best-effort in-memory audit history and is not suitable for multi-instance or production use.
 
 Case text fields are checked for common credential patterns (private-key headers, common API/access-token labels, bearer tokens and selected provider token prefixes). Matching submissions are rejected with a validation error instead of being stored. This is a heuristic guardrail, not a complete secret scanner: it can miss unfamiliar formats and may flag benign text. Users must still redact diagnostic material before submission, and production deployments should add a dedicated secret-scanning/redaction layer before persistence and before any export.
 
-The `logsRedacted` field remains a user-declared workflow flag; it does not prove that attached or pasted logs have been inspected. The current API does not accept file attachments. Do not submit real credentials, private partner data, personal information or confidential Valve material to this demonstration.
-
+The `logsRedacted` field remains a user-declared workflow flag; it does not prove that attached or pasted logs have been inspected. The current API does not accept file attachments. Do not submit real credentials, private partner data, personal information or confidential Valve material.
 
 ## Concurrent update protection
 
 Case editing and status changes send the version they originally read using `If-Match`. The API applies an update only when the stored `updatedAt` still matches that version. A concurrent change causes HTTP `409 Conflict`, allowing the client to refresh rather than silently overwrite newer work. An update without `If-Match` is rejected with HTTP `428 Precondition Required`. This protects the database-backed API across multiple instances; the local JSON mode remains a single-process demonstration only.
-
 
 ## Configured account disable and role consistency
 
@@ -70,28 +96,27 @@ Set `SUPPORT_DISABLED_EMAILS` to a comma-separated list of configured email addr
 
 Roles remain fixed by the dedicated environment-variable slots (`SUPPORT_ADMIN_*`, `SUPPORT_AGENT_*`, `SUPPORT_VIEWER_*`); request payloads cannot assign roles. This is a lightweight operational disable switch, not a full user directory or immediate central identity-provider revocation. Environment changes require a restart and should be managed through the deployment secret/configuration system.
 
-
 ## Dependency audit and software bill of materials
 
-The GitHub Actions workflow `.github/workflows/dependency-security.yml` audits the support API's production dependency tree for high- and critical-severity advisories on relevant pushes and pull requests, and on a weekly schedule. It generates a CycloneDX JSON software bill of materials (SBOM) and retains it as a workflow artifact for 30 days. The support API now commits `package-lock.json`; Docker builds install the exact reviewed dependency tree with `npm ci --omit=dev`.
-
+The GitHub Actions workflow `.github/workflows/dependency-security.yml` audits the support API's production dependency tree for high- and critical-severity advisories on relevant pushes and pull requests, and on a weekly schedule. It generates a CycloneDX JSON software bill of materials (SBOM) and retains it as a workflow artifact for 30 days. The support API commits `package-lock.json`; Docker builds install the exact reviewed dependency tree with `npm ci --omit=dev`.
 
 ## Compose deployment boundaries
 
-The repository-root `compose.yaml` starts PostgreSQL and the API, waits for PostgreSQL health before starting the API, and defines health checks for both services. The API port is bound to host loopback only (`127.0.0.1:8787`); PostgreSQL has no published host port. This is a local/staging foundation, not a public production ingress. For remote staging, place the API behind a TLS-terminating proxy or managed platform ingress, restrict network access, set the exact `ALLOWED_ORIGIN`, and use platform-managed secrets. Do not change the Compose port binding to `0.0.0.0` for convenience.
+The repository-root `compose.yaml` starts PostgreSQL and the API, waits for PostgreSQL health before starting the API, and defines health checks for both services. The API port is bound to host loopback only (`127.0.0.1:8787`); PostgreSQL has no published host port. This is a local/staging foundation, not a public production ingress. For remote staging, use platform-managed TLS ingress, restrict database network access, set the exact `ALLOWED_ORIGIN`, and use platform-managed secrets. Do not change the Compose port binding to `0.0.0.0` for convenience.
 
 The Compose database password is interpolated into a PostgreSQL connection URL. Use a URL-safe random value for this local Compose setup; if using a password containing reserved URL characters, percent-encode it in the connection URL or supply a separately constructed secret URL. Keep all secrets out of committed files.
 
 ## Release reproducibility status
 
-`support-api/package-lock.json` is committed with lockfile version 3 and was generated and validated in the Node.js 22 GitHub Actions environment. The Dockerfile uses `npm ci --omit=dev --ignore-scripts`, so dependency resolution is pinned to the committed lockfile. CI must continue to validate clean installs and container builds whenever the manifest or lockfile changes.
+`support-api/package-lock.json` is committed with lockfile version 3 and was generated and validated in the Node.js 22 GitHub Actions environment. The Dockerfile uses `npm ci --omit=dev --ignore-scripts`, so dependency resolution is pinned to the committed lockfile. CI validates clean installs and container builds whenever the manifest or lockfile changes.
 
 ## Staging acceptance checks
 
-1. Confirm both containers report healthy and `GET /health` returns `storage: postgresql`.
-2. Verify the API is reachable only through the intended private ingress; PostgreSQL must remain private.
-3. Verify admin, agent and viewer permissions with synthetic accounts, including disabled-account rejection.
+1. Confirm the Render service is healthy and `GET /health` returns `storage: postgresql`.
+2. Verify PostgreSQL is private and the API is reachable only over its intended HTTPS endpoint.
+3. Verify admin permissions using a synthetic account; test disabled-account rejection if configured.
 4. Create, update, resolve and delete a synthetic case; confirm stale updates return `409` and missing `If-Match` returns `428`.
-5. Restart the API and confirm synthetic case data and PostgreSQL-backed sessions behave as expected.
-6. Verify backups are enabled and complete a restore drill before using any important data.
-7. Keep real partner information, personal data and credentials out of this portfolio environment.
+5. Restart/redeploy the API and confirm synthetic case data and PostgreSQL-backed sessions behave as expected.
+6. Verify database backups are enabled and complete a restore drill before storing anything important.
+7. Confirm the dashboard origin exactly matches `ALLOWED_ORIGIN` and browser login/API calls succeed.
+8. Keep real partner information, personal data and credentials out of this portfolio environment.
