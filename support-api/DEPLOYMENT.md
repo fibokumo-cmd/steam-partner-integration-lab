@@ -22,7 +22,7 @@ Before applying a Blueprint, review the current resource plans and estimated cha
 5. After Render assigns the API hostname, copy its HTTPS origin for the dashboard's API URL.
 6. Do not add real accounts, partner information, personal data, credentials, or confidential material.
 
-The API binds to `0.0.0.0` and uses the platform-provided `PORT`. Render checks `GET /health`; confirm the response reports `storage: postgresql` before proceeding.
+The API binds to `0.0.0.0`. The Blueprint sets `PORT=8787` to match the container's configured port. Render checks `GET /health`; confirm the response reports `storage: postgresql` before proceeding.
 
 ## Vercel dashboard setup
 
