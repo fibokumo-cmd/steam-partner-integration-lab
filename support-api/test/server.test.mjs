@@ -86,6 +86,11 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(viewerLogin.status, 200);
   viewerToken = viewerLogin.body.token;
 
+  const invalidJsonShape = await api("/api/cases", {
+    token: adminToken, method: "POST", body: "null"
+  });
+  assert.equal(invalidJsonShape.status, 400, "non-object JSON bodies are rejected as client errors");
+
   const payload = {
     summary: "Test launch failure", appId: "480", impact: "Multiple users",
     repro: "Start app; observe failure.", expected: "Main menu opens.",
