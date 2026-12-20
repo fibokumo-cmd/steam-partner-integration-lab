@@ -86,6 +86,14 @@ Case text fields are checked for common credential patterns (private-key headers
 
 The `logsRedacted` field remains a user-declared workflow flag; it does not prove that attached or pasted logs have been inspected. The current API does not accept file attachments. Do not submit real credentials, private partner data, personal information or confidential Valve material.
 
+## Migration concurrency
+
+PostgreSQL schema migration startup is serialized with a session-level advisory lock held by one checked-out database connection for the full migration sequence. This prevents multiple API replicas from simultaneously applying the same pending migration. The PostgreSQL integration workflow starts two API instances against the same fresh database to exercise concurrent startup. Migrations remain transactional; if a migration fails, its transaction is rolled back and the lock is released when the connection is returned.
+
+## Dashboard Content Security Policy
+
+The Vercel dashboard response headers include a Content Security Policy that defaults resources to the same origin, restricts scripts to same-origin files, disables plug-in objects and prevents framing. Inline styles remain allowed because the current dashboard includes an inline style block. API connections allow HTTPS endpoints because the dashboard's API origin is configured by the operator, plus loopback HTTP for local development. Review this policy whenever dashboard resource loading changes; do not add broad script allowances to work around a deployment error.
+
 ## Concurrent update protection
 
 Case editing and status changes send the version they originally read using `If-Match`. The API applies an update only when the stored `updatedAt` still matches that version. A concurrent change causes HTTP `409 Conflict`, allowing the client to refresh rather than silently overwrite newer work. An update without `If-Match` is rejected with HTTP `428 Precondition Required`. This protects the database-backed API across multiple instances; the local JSON mode remains a single-process demonstration only.
