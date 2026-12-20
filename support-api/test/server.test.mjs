@@ -78,7 +78,29 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
   });
 
+  // On PostgreSQL CI, start two replicas together against a fresh schema.
+  // Both execute runMigrations(); startup must serialize instead of racing DDL.
+  if (process.env.DATABASE_URL) {
+    const secondPort = await freePort();
+    base2 = "http://127.0.0.1:" + secondPort;
+    child2 = spawn(process.execPath, ["server.mjs"], {
+      cwd: apiDir,
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        PORT: String(secondPort),
+        DATA_DIR: dataDir,
+        SUPPORT_ADMIN_EMAIL: adminEmail,
+        SUPPORT_ADMIN_PASSWORD: adminPassword,
+        SUPPORT_VIEWER_EMAIL: viewerEmail,
+        SUPPORT_VIEWER_PASSWORD: viewerPassword
+      },
+      stdio: "ignore"
+    });
+  }
+
   await waitForServer();
+  if (child2) await waitForInstance(child2, base2);
   const adminLogin = await api("/api/login", { method: "POST", body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
   assert.equal(adminLogin.status, 200);
   adminToken = adminLogin.body.token;
@@ -112,23 +134,6 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(secretSubmission.status, 400, "case text containing a likely credential is rejected");
 
   if (process.env.DATABASE_URL) {
-    const secondPort = await freePort();
-    base2 = "http://127.0.0.1:" + secondPort;
-    child2 = spawn(process.execPath, ["server.mjs"], {
-      cwd: apiDir,
-      env: {
-        ...process.env,
-        HOST: "127.0.0.1",
-        PORT: String(secondPort),
-        DATA_DIR: dataDir,
-        SUPPORT_ADMIN_EMAIL: adminEmail,
-        SUPPORT_ADMIN_PASSWORD: adminPassword,
-        SUPPORT_VIEWER_EMAIL: viewerEmail,
-        SUPPORT_VIEWER_PASSWORD: viewerPassword
-      },
-      stdio: "ignore"
-    });
-    await waitForInstance(child2, base2);
     const secondUpdate = await fetch(base2 + "/api/cases/" + caseId, {
       method: "PUT",
       headers: { "content-type": "application/json", authorization: "Bearer " + adminToken, "if-match": '"' + currentUpdatedAt + '"' },
