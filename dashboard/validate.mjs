@@ -8,4 +8,6 @@ for (const id of required) if (!html.includes('id="' + id + '"')) throw new Erro
 if (!html.includes('<script src="./app.js" defer></script>')) throw new Error("Dashboard must load the external app.js module.");
 const js = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 new Script(js, { filename: "dashboard/app.js" });
-console.log("Dashboard HTML structure and application JavaScript syntax validated.");
+const resolvedStateGuard = "data.resolved = editing ? !!cases.find(item => item.id === editing)?.resolved : false;";
+if (!js.includes(resolvedStateGuard)) throw new Error("Editing a case must preserve its existing resolved state.");
+console.log("Dashboard HTML structure, application syntax and resolved-state preservation validated.");

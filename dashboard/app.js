@@ -142,7 +142,7 @@
     data.reproRecorded = data.reproRecorded || !!data.repro;
     data.expectedRecorded = data.expectedRecorded || !!(data.expected && data.actual);
     data.timestampRecorded = data.timestampRecorded || !!data.observed;
-    data.resolved = false;
+    data.resolved = editing ? !!cases.find(item => item.id === editing)?.resolved : false;
     return data;
   }
 
