@@ -6,6 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const apiDir = path.resolve(here, "..");
@@ -177,6 +178,30 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   const audit = await api("/api/audit", { token: adminToken });
   assert.equal(audit.status, 200);
   assert.ok(audit.body.entries.some(entry => entry.action === "case.created" && entry.caseId === caseId));
+  if (process.env.DATABASE_URL) {
+    const auditDb = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    t.after(() => auditDb.end());
+    const createdAudit = await auditDb.query(
+      "SELECT id FROM audit_events WHERE action = $1 AND case_id = $2 ORDER BY id LIMIT 1",
+      ["case.created", caseId]
+    );
+    assert.equal(createdAudit.rowCount, 1);
+    const auditId = createdAudit.rows[0].id;
+    await assert.rejects(
+      auditDb.query("UPDATE audit_events SET action = $1 WHERE id = $2", ["tampered", auditId]),
+      /audit_events is append-only/
+    );
+    await assert.rejects(
+      auditDb.query("DELETE FROM audit_events WHERE id = $1", [auditId]),
+      /audit_events is append-only/
+    );
+    await assert.rejects(
+      auditDb.query("TRUNCATE audit_events"),
+      /audit_events is append-only/
+    );
+    const preserved = await auditDb.query("SELECT action FROM audit_events WHERE id = $1", [auditId]);
+    assert.equal(preserved.rows[0]?.action, "case.created", "audit event survives rejected mutations");
+  }
 
   if (process.env.DATABASE_URL) {
     child.kill();

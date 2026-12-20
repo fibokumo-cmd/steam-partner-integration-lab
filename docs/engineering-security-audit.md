@@ -48,37 +48,33 @@ Login throttling keys on `req.socket.remoteAddress`. The code intentionally does
 
 **Required design:** Confirm the actual ingress behavior for the deployed service. If client-IP throttling is required, configure a narrowly scoped trusted-proxy policy for the known proxy topology and test spoofed forwarding headers. Do not blindly trust arbitrary `X-Forwarded-For` values.
 
-### 4. Audit events are not tamper-evident
+### 4. Audit events have application-level append-only guardrails, but no independent retention
 
 **Severity:** Medium
 
-The API exposes audit events to admins but does not provide database-level append-only enforcement, independent retention controls or tamper-evident export. The application database role can write to the audit table.
+Migration `003_audit_events_append_only.sql` installs PostgreSQL triggers that reject ordinary `UPDATE`, `DELETE` and `TRUNCATE` statements against `audit_events`. Integration tests verify those operations are rejected and an existing event remains. Case mutations and audit inserts remain transactionally coupled. These triggers are not tamper-proof: a database owner or sufficiently privileged administrator can alter the schema, disable/drop triggers or restore a different database. There is still no independently controlled log destination or verified retention policy.
 
-**Required design:** Separate audit-writing permissions from routine application permissions where feasible, restrict update/delete rights, define retention and export policy, and forward events to an independently controlled log destination. Preserve the existing transaction coupling between case mutations and audit inserts.
+**Required design:** Use a restricted application database role that cannot own or alter the audit table where feasible, define retention/export policy, and forward events to an independently controlled log destination. Preserve transaction coupling between case mutations and audit inserts.
 
-### 5. Migration startup is not serialized across replicas
+### 5. Migration startup is serialized across replicas
 
-**Severity:** Medium
+**Status:** Remediated in the Phase 2 change merged to `main`.
 
-Migration discovery and the check-then-apply sequence are not protected by a PostgreSQL advisory lock. Two API instances starting together on a database with a pending migration can both observe it as unapplied; one may then fail on the migration insert or DDL race.
-
-**Required design:** Serialize migration execution with a PostgreSQL advisory lock (or run migrations as a separate deployment step) and test concurrent startup against a fresh database.
+A PostgreSQL session-level advisory lock is held by one checked-out connection for the full migration sequence. CI starts two API instances concurrently against the same fresh database to exercise the startup race. The migration remains transactional.
 
 ### 6. Backup and restore readiness is operational, not demonstrated
 
 **Severity:** High before real data
 
-Repository configuration does not prove that managed database backups are enabled, retained appropriately or restorable. A backup policy without a successful restore drill is insufficient.
+The repository now includes `docs/backup-restore-runbook.md`, which defines pre-flight checks, a logical-backup fallback, isolated restore steps and an evidence record. It does not configure provider backups, prove that backups are enabled or establish that a restore has succeeded. A backup policy without a successful restore drill is insufficient.
 
-**Required design:** Configure managed backups, define recovery-point and recovery-time objectives, and perform documented restore drills before storing any real operational data.
+**Required design:** Verify the selected provider plan's backup capability and retention, define recovery-point and recovery-time objectives, and complete documented isolated restore drills before storing any real operational data.
 
-### 7. Dashboard Content Security Policy is absent
+### 7. Dashboard Content Security Policy is configured
 
-**Severity:** Medium
+**Status:** Remediated in the Phase 2 change merged to `main`.
 
-The Vercel response-header configuration sets several useful headers but does not define a Content Security Policy. The dashboard escapes dynamic case content before inserting it into HTML, which is positive, but CSP remains a useful defense-in-depth control.
-
-**Required design:** Add and test a CSP compatible with the dashboard's inline style block and configurable API origin. Prefer moving inline styles to a stylesheet if that enables a stricter policy. Do not add a policy that accidentally blocks the configured API or weakens script restrictions without documenting why.
+The Vercel response-header configuration now includes a CSP restricting scripts to same-origin files, disabling plug-in objects and preventing framing. Inline styles remain allowed to support the current dashboard, and HTTPS API connections are allowed for the operator-configured API origin. Automated validation checks key directives. Review the policy whenever dashboard resources change.
 
 ### 8. Local JSON mode is single-process only
 
@@ -117,10 +113,9 @@ This was a source/configuration review of the repository tree and selected imple
 
 ## Recommended remediation order
 
-1. Keep the current correctness fixes isolated in the open pull request and confirm CI.
-2. Decide whether the support desk is permanently single-tenant; if not, design and test tenant isolation before exposing it to multiple organizations.
-3. Move real-user authentication to a managed identity provider before handling partner information.
-4. Fix proxy-aware throttling and serialize database migrations.
-5. Establish audit protection, backups and restore drills.
-6. Add a tested CSP and complete deployment security review.
-7. Validate the Steamworks adapter with the official SDK and test App ID.
+1. Keep the support desk explicitly single-tenant; if that changes, design and test tenant isolation before exposing it to multiple organizations.
+2. Move real-user authentication to a managed identity provider before handling partner information.
+3. Verify proxy-aware throttling against the actual ingress topology.
+4. Configure and verify managed backups, then complete and record isolated restore drills.
+5. Forward audit events to an independently controlled destination with defined retention; the database triggers are not tamper-proof.
+6. Validate the Steamworks adapter with the official SDK and test App ID.
