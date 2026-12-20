@@ -249,8 +249,13 @@ async function body(req) {
     raw += chunk;
     if (Buffer.byteLength(raw) > MAX_BODY) throw Object.assign(new Error("Request body too large"), { status: 413 });
   }
-  try { return raw ? JSON.parse(raw) : {}; }
+  let parsed;
+  try { parsed = raw ? JSON.parse(raw) : {}; }
   catch { throw Object.assign(new Error("Invalid JSON body"), { status: 400 }); }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw Object.assign(new Error("JSON request body must be an object."), { status: 400 });
+  }
+  return parsed;
 }
 function tokenHash(token) {
   return createHash("sha256").update(token).digest("hex");
