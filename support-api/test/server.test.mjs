@@ -135,8 +135,6 @@ test("support API authentication, roles, case lifecycle and audit", async t => {
   assert.equal(secretSubmission.status, 400, "case text containing a likely credential is rejected");
 
   if (process.env.DATABASE_URL) {
-    const auditDb = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-    t.after(() => auditDb.end());
     const secondUpdate = await fetch(base2 + "/api/cases/" + caseId, {
       method: "PUT",
       headers: { "content-type": "application/json", authorization: "Bearer " + adminToken, "if-match": '"' + currentUpdatedAt + '"' },
